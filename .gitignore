@@ -5,4 +5,12 @@ dist/
 *.log
 .DS_Store
 config.local.json
+config.json
+events.json
+drafts.json
+notion-publications.json
+calendar-publications.json
+*.json.lock/
+*-publication-run.lock/
+.*.json.*.tmp
 

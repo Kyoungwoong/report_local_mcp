@@ -1,7 +1,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { createHash } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,6 +24,9 @@ describe('MCP stdio server', () => {
 
     try {
       await client.connect(transport);
+
+      const packageMetadata = JSON.parse(await readFile(resolve(projectRoot, 'package.json'), 'utf8')) as { version: string };
+      expect(client.getServerVersion()?.version).toBe(packageMetadata.version);
 
       const tools = await client.listTools();
       expect(tools.tools.map(({ name }) => name)).toContain('ping');

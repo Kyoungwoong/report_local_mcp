@@ -121,8 +121,8 @@ export class SdkNotionApi implements NotionApi {
       retry: false,
       timeoutMs: 15_000,
       logLevel: LogLevel.ERROR,
-      logger: (level, message) => {
-        process.stderr.write(`[notion] ${level}: ${message}\n`);
+      logger: (level) => {
+        process.stderr.write(`[notion] ${level}: Notion SDK request failed\n`);
       },
     });
   }

@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    runs-on: macos-14
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.15.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20.19.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm audit --audit-level moderate
+      - name: Verify Calendar bridge bundle
+        run: |
+          test -x dist/native/LocalDevLogCalendarBridge.app/Contents/MacOS/LocalDevLogCalendarBridge
+          /usr/bin/codesign --verify --deep --strict --verbose=2 dist/native/LocalDevLogCalendarBridge.app
+          test "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' dist/native/LocalDevLogCalendarBridge.app/Contents/Info.plist)" = "14.0"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' dist/native/LocalDevLogCalendarBridge.app/Contents/Info.plist)" = "$(node -p "require('./package.json').version")"

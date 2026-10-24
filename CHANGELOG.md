@@ -1,0 +1,38 @@
+# Changelog
+
+All notable changes to this project are documented here.
+
+## [0.5.0] - 2026-10-25
+
+### Added
+
+- Public clone-and-build installation documentation for Codex, Claude Code, and Claude Desktop.
+- macOS GitHub Actions checks for frozen installation, types, tests, build, dependency audit, and Calendar bridge signing.
+- Installation, troubleshooting, and security guidance for local data and external publication.
+
+### Changed
+
+- Raised the minimum Node.js version to 20.19 and pinned pnpm 10.15.0.
+- Updated security-sensitive runtime and test dependencies.
+- Resolved the default Notion `.env` file relative to the checkout so GUI MCP hosts do not depend on their working directory.
+
+## [0.4.1] - 2026-10-24
+
+- Enforced one Notion Work Log and one Calendar event per work date and timezone.
+- Added cross-draft conflict detection and post-approval Git activity warnings.
+
+## [0.4.0] - 2026-10-24
+
+- Added the Swift EventKit bridge and independent Apple Calendar publication state.
+
+## [0.3.0] - 2026-10-24
+
+- Added Notion schema validation, preview, explicit publication, and retry-safe deduplication.
+
+## [0.2.0] - 2026-10-23
+
+- Added versioned daily drafts, MCP Apps review, and explicit approval handling.
+
+## [0.1.0] - 2026-10-23
+
+- Added Git repository registration, fail-open pre-push collection, remote verification, and daily activity tools.

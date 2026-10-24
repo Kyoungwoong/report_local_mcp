@@ -9,7 +9,7 @@ import {
   type DraftPayload,
 } from './model.js';
 
-const app = new App({ name: 'local-devlog-daily-draft', version: '0.2.0' });
+const app = new App({ name: 'local-devlog-daily-draft', version: '0.5.0' });
 let current: DraftPayload | undefined;
 
 function element<T extends HTMLElement>(id: string): T {

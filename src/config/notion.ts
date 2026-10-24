@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
 const NotionEnvironmentSchema = z.object({
@@ -23,6 +23,10 @@ export type NotionEnvironment = {
   workLogs: { databaseId?: string; dataSourceId?: string };
 };
 
+export function getDefaultNotionEnvFilePath(): string {
+  return fileURLToPath(new URL('../../.env', import.meta.url));
+}
+
 function parseEnvFile(contents: string): Record<string, string> {
   const values: Record<string, string> = {};
   for (const sourceLine of contents.split(/\r?\n/)) {
@@ -41,7 +45,7 @@ function parseEnvFile(contents: string): Record<string, string> {
 
 export async function loadNotionEnvironment(
   environment: NodeJS.ProcessEnv = process.env,
-  envFilePath = resolve('.env'),
+  envFilePath = getDefaultNotionEnvFilePath(),
 ): Promise<NotionEnvironment> {
   let fileValues: Record<string, string> = {};
   try {

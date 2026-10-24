@@ -1,16 +1,22 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { loadNotionEnvironment } from '../src/config/notion.js';
+import { getDefaultNotionEnvFilePath, loadNotionEnvironment } from '../src/config/notion.js';
 
 const directories: string[] = [];
+const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 afterEach(async () => {
   await Promise.all(directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
 });
 
 describe('Notion environment loading', () => {
+  it('resolves the default .env from the checkout instead of the process working directory', () => {
+    expect(getDefaultNotionEnvFilePath()).toBe(join(projectRoot, '.env'));
+  });
+
   it('reads supported values without interpolation and lets process environment override the file', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'local-devlog-notion-env-'));
     directories.push(directory);

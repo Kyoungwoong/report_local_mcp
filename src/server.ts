@@ -52,7 +52,7 @@ const DraftListOutputShape = {
 };
 const NotionToolOutputShape = {
   ok: z.boolean(),
-  result: z.record(z.unknown()).optional(),
+  result: z.record(z.string(), z.unknown()).optional(),
   code: z.string().optional(),
   message: z.string().optional(),
 };
@@ -98,7 +98,7 @@ export function createServer(
   notionFactory?: NotionToolServicesFactory,
   calendarFactory?: CalendarToolServicesFactory,
 ): McpServer {
-  const server = new McpServer({ name: 'local-devlog-mcp', version: '0.4.1' });
+  const server = new McpServer({ name: 'local-devlog-mcp', version: '0.5.0' });
   const drafts = new DailyDraftService(dataDirectory);
   let notionServices: Promise<NotionToolServices> | undefined;
   const getNotionServices = (): Promise<NotionToolServices> => {

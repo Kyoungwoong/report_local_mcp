@@ -1,96 +1,144 @@
 # Local DevLog MCP
 
-**Status: Milestone 4.1 implemented.** A macOS-first, open-source MCP that records Git push attempts, stores one versioned human-approved draft per local work date, and explicitly publishes one daily Work Log and one all-day Calendar event.
+Local DevLog MCP is a macOS-first, single-user MCP server that turns Git push attempts from multiple repositories into one reviewable daily development log. The MCP client supplies the AI; this project does not call an external LLM API or run a background daemon.
 
-## What works
-- Multiple local Git repositories can be registered with `pnpm run setup`.
-- A fail-open `pre-push` hook records push attempts without requiring the MCP server to be running.
-- JSON event storage uses deterministic event IDs, a writer lock, and atomic replacement.
-- `get_daily_activity` returns dated commit metadata and current remote-state verification.
-- Daily drafts can be saved, listed, edited, rejected, reopened, and explicitly approved through MCP Tools.
-- Draft revisions and approval evidence are stored atomically in local JSON.
-- MCP Apps-capable hosts receive an interactive draft review UI; other hosts receive the same structured JSON plus text fallback.
-- Approval uses native form Elicitation when the host supports it, with an exact confirmation phrase fallback otherwise.
-- Notion Database/Data Source configuration can be validated read-only against API version `2026-03-11`.
-- All approved Work Items for one `workDate + timezone` are combined into one Notion Work Log; explicitly selected Next Actions become Tasks.
-- Notion publication uses a deterministic daily Local ID and per-item local state for duplicate prevention and partial-failure retry.
-- Approved drafts can be previewed and explicitly published as all-day Apple Calendar events through a Swift EventKit bridge.
-- Notion and Calendar publication states are independent; a failure in one target does not erase the other target's success.
-- Calendar publication uses a deterministic marker plus the EventKit identifier for duplicate prevention and crash recovery.
+**Current release candidate: v0.5.0.** The implemented workflow is Git collection → AI-proposed Daily Draft → explicit approval → one Notion Work Log and one Apple Calendar all-day event per work date and timezone.
+
+## How it works
+
+```text
+git push
+  → fail-open pre-push hook (attempt signal only)
+  → local atomic JSON storage
+  → on-demand stdio MCP server
+  → client LLM proposes one Daily Draft
+  → user reviews and approves an exact version
+  → separately confirmed Notion and/or Calendar publication
+```
+
+Push collection works while the MCP server is stopped. A captured event is never presented as proof that a push succeeded: later remote verification returns `REMOTE_MATCH`, `REMOTE_MISMATCH`, or `UNKNOWN`.
+
+## Features
+
+- Multiple Git repositories with safe, idempotent registration and removal.
+- Existing `pre-push` hook protection and fail-open collection.
+- Credential-redacted push-attempt metadata, deterministic IDs, writer locks, and atomic JSON replacement.
+- Date and timezone-based Git activity queries with remote-state verification.
+- Versioned Daily Drafts with optimistic edits, immutable approved versions, MCP Apps review UI, and Elicitation-first approval.
+- Read-only Notion authentication/schema validation and retry-safe publication.
+- One Repository-grouped Notion Work Log per `workDate + timezone`; selected Next Actions become individual Tasks.
+- Swift EventKit bridge for one all-day Apple Calendar event per daily identity.
+- Independent Notion and Calendar states, duplicate prevention, and partial-failure recovery.
+
+Not implemented: Slack, KakaoTalk, a web UI, multi-user support, a background daemon, or embedded LLM calls.
 
 ## Requirements
-macOS 14 or newer, Node.js >=20, pnpm, Git, Xcode Command Line Tools, and Apple Calendar full-access permission.
 
-## Start
+- macOS 14 or newer
+- Node.js 20.19 or newer
+- pnpm 10.15.0
+- Git
+- Xcode Command Line Tools
+- A stdio MCP client such as Codex, Claude Code, or Claude Desktop
+- Optional: a Notion integration and writable Tasks/Work Logs databases
+
+## Install
+
 ```bash
-pnpm install
+git clone https://github.com/Kyoungwoong/report_local_mcp.git
+cd report_local_mcp
+corepack enable
+corepack prepare pnpm@10.15.0 --activate
+pnpm install --frozen-lockfile
 pnpm typecheck
 pnpm test
 pnpm build
-pnpm run setup -- add /absolute/path/to/repository
-pnpm start
 ```
 
-The MCP server uses `stdio` and is normally launched by a compatible MCP client rather than run continuously. Example client command after build: `node /absolute/path/to/local-devlog-mcp/dist/index.js`.
+The build produces `dist/index.js`, the self-contained MCP App, and an ad-hoc signed Calendar bridge. See [Installation](docs/installation.md) for the clean-install and upgrade checklist.
 
 ## Connect from Codex
 
-Build the server, then register it with Codex using the absolute path to this checkout:
+Use absolute paths. `command -v node` prints the Node executable and `pwd` prints the checkout path.
 
 ```bash
-pnpm build
-codex mcp add local-devlog -- node /absolute/path/to/local-devlog-mcp/dist/index.js
+codex mcp add local-devlog -- /absolute/path/to/node /absolute/path/to/report_local_mcp/dist/index.js
 codex mcp list
 ```
 
-Restart Codex after registration. In the Codex terminal UI, run `/mcp` to confirm that `local-devlog` is connected, then ask Codex to call the `ping` tool. A healthy server returns `pong`.
-
-Codex CLI, the Codex IDE extension, and the ChatGPT desktop app share MCP configuration on the same host. For project-scoped configuration, trusted projects can instead add the following to `.codex/config.toml`:
+Codex CLI and the Codex IDE extension share MCP configuration. In the TUI, run `/mcp`, then ask Codex to call `ping`; a healthy server returns `pong`. A project-scoped alternative is `.codex/config.toml`:
 
 ```toml
 [mcp_servers.local-devlog]
-command = "node"
-args = ["/absolute/path/to/local-devlog-mcp/dist/index.js"]
-cwd = "/absolute/path/to/local-devlog-mcp"
+command = "/absolute/path/to/node"
+args = ["/absolute/path/to/report_local_mcp/dist/index.js"]
+cwd = "/absolute/path/to/report_local_mcp"
 ```
 
-The configured path points to build output, so run `pnpm build` again after changing the server source.
+ChatGPT web/desktop does not read local Codex MCP configuration. See the current [Codex MCP documentation](https://developers.openai.com/codex/extend/mcp).
 
-Native MCP form Elicitation is preferred for draft approval. With a Codex version that exposes the granular setting, ensure Elicitation is not disabled in `~/.codex/config.toml`:
+## Connect from Claude
 
-```toml
-approval_policy.granular.mcp_elicitations = true
+Claude Code:
+
+```bash
+claude mcp add --scope user local-devlog -- /absolute/path/to/node /absolute/path/to/report_local_mcp/dist/index.js
+claude mcp list
 ```
 
-See the official [Codex App Server documentation](https://learn.chatgpt.com/docs/app-server) and [configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference). Host support varies: when an MCP client does not render MCP Apps, the draft Tools still work through structured JSON; when it does not support form Elicitation, approval requires the exact phrase returned by the failed approval attempt.
+Run `/mcp` inside Claude Code to inspect the connection and tools.
 
-## Daily draft workflow
+For a source checkout in Claude Desktop, edit `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
-1. Call `get_daily_activity` with a local date and use only its Git evidence to prepare `summary`, `workItems`, and `nextActions`.
-2. Pass the returned `sourceFingerprint` and referenced event IDs to `save_daily_draft`. Saving never approves a draft.
-3. Review with `get_daily_draft` or `list_daily_drafts`. Use `update_daily_draft` with the current `expectedVersion`; stale edits return `VERSION_CONFLICT`.
-4. Reject or reopen through `update_daily_draft` using `REJECTED` or `PENDING`.
-5. Call `approve_daily_draft` for one exact `draftId` and `version`. Native Elicitation requires a human to accept and type the displayed phrase.
+```json
+{
+  "mcpServers": {
+    "local-devlog": {
+      "command": "/absolute/path/to/node",
+      "args": [
+        "/absolute/path/to/report_local_mcp/dist/index.js"
+      ]
+    }
+  }
+}
+```
 
-The available draft Tools are `save_daily_draft`, `get_daily_draft`, `list_daily_drafts`, `update_daily_draft`, and `approve_daily_draft`. Approved drafts are immutable. If new Git activity appears between saving and approval, approval remains possible but records `SOURCE_CHANGED_AFTER_DRAFT`.
+Fully quit and reopen Claude Desktop, then inspect Local MCP servers/Connectors and call `ping`. Anthropic recommends packaged desktop extensions for one-click distribution; v0.5.0 is a clone-and-build source release, not an `.mcpb` package.
 
-The interactive view is served as a self-contained `ui://` resource following the [MCP Apps specification](https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx). It has no external network or asset permissions. Approval always goes back through the server Tool; clicking an in-app button alone is not approval.
+MCP Apps and native form Elicitation depend on host support. Every Tool still returns structured JSON and text fallback when the UI is unavailable.
 
-Fallback confirmation is weaker than native Elicitation because an AI client can reproduce a displayed phrase. The persisted `approvalMethod` distinguishes `MCP_ELICITATION` from `EXPLICIT_CONFIRMATION_FALLBACK`; review that audit field before future publication.
+## Register Git repositories
 
-## Notion setup and publication
+Build first because installed hooks use absolute paths to Node and `dist/git/hook-runner.js`:
 
-Keep the integration token only in the ignored `.env` file or the process environment:
+```bash
+pnpm run setup -- add /absolute/path/to/repository-one /absolute/path/to/repository-two
+pnpm run setup -- list
+pnpm run setup -- timezone Asia/Seoul
+pnpm run setup -- remove /absolute/path/to/repository-one
+```
+
+Use `pnpm run setup`, including `run`: pnpm 10 reserves `pnpm setup` for pnpm itself.
+
+Setup validates each Git repository and prevents duplicate registration. It respects repository-local `core.hooksPath`, refuses external/shared hook paths, and refuses to overwrite an existing `pre-push`. Removal verifies the exact installed hook hash and never deletes a modified or third-party hook. Moving this checkout or changing the Node executable requires removing and re-adding registered repositories.
+
+## Configure Notion
+
+Create a Notion internal integration, share the Tasks and Work Logs databases with it, and copy the example:
+
+```bash
+cp .env.example .env
+```
 
 ```dotenv
-NOTION_TOKEN=secret_...
-NOTION_TASKS_DATABASE_ID=<parent-database-id>
-NOTION_TASKS_DATA_SOURCE_ID=<tasks-data-source-id>
-NOTION_WORKLOGS_DATABASE_ID=<parent-database-id>
-NOTION_WORKLOGS_DATA_SOURCE_ID=<work-logs-data-source-id>
+NOTION_TOKEN=
+NOTION_TASKS_DATABASE_ID=
+NOTION_TASKS_DATA_SOURCE_ID=
+NOTION_WORKLOGS_DATABASE_ID=
+NOTION_WORKLOGS_DATA_SOURCE_ID=
 ```
 
-For compatibility, an existing `*_DATABASE_ID` value that is actually a Data Source ID is detected read-only and reported as a warning. The application never rewrites `.env` or modifies a Notion schema.
+Database IDs identify the parent containers; Data Source IDs identify the query/create targets in the current Notion API. Providing both is recommended. The loader also accepts one usable ID per target and reports legacy Database fields that contain Data Source IDs.
 
 Required Tasks properties:
 
@@ -112,24 +160,15 @@ Required Work Logs properties:
 | Summary | rich_text |
 | Local ID | rich_text |
 
-Run the read-only check with `pnpm notion:validate`. It authenticates, resolves Database and Data Source IDs, and compares property names, types, and required select options. It never creates or updates a page.
+Validate without writing:
 
-Publication is deliberately two-phase:
+```bash
+pnpm notion:validate
+```
 
-1. Call `preview_notion_publication` with an approved `draftId`, exact approved `version`, and zero-based `selectedNextActionIndexes`.
-2. Review the Work Logs, selected Tasks, and `previewFingerprint` returned by the preview.
-3. Call `publish_to_notion` with the same selection and fingerprint. Native Elicitation or the exact returned fallback phrase is required before any write.
-4. Call `get_notion_publication_status` to inspect each item and retry failures safely.
+The API version is pinned to `2026-03-11`. Validation never edits a schema or creates a page.
 
-Approval alone never publishes. One approved Daily Draft becomes one Work Log containing Repository-grouped Work Items, while only explicitly selected Next Actions become Tasks. With multiple repositories, their URLs are written in the page body instead of forcing several values into the single Repository URL property. The local status is stored in `notion-publications.json`; if a remote create succeeds before local persistence, retry queries the daily Local ID before creating anything else.
-
-The publication identity is `workDate + timezone`, not `draftId`. A different Draft cannot create another Work Log for an already-published daily identity and receives `DAILY_PUBLICATION_CONFLICT`. Re-publishing the same Draft skips the existing Work Log while still allowing newly selected Tasks. Legacy single-page publications are adopted locally without changing the Notion page; ambiguous legacy days with multiple pages are reported as conflicts.
-
-## Apple Calendar setup and publication
-
-The Calendar bridge requests full access because selecting a named Calendar and safely finding an existing event require read access as well as write access. Local DevLog never creates, renames, or deletes a Calendar.
-
-Build the bridge, list writable Calendars, and store one exact EventKit identifier:
+## Configure Apple Calendar
 
 ```bash
 pnpm build
@@ -137,76 +176,92 @@ pnpm run setup -- calendar list
 pnpm run setup -- calendar set <calendar-identifier>
 ```
 
-`calendar list` is the explicit permission-request step. macOS should show a full-access prompt for **Local DevLog Calendar Bridge**; depending on how the MCP host was launched, System Settings may associate the request with the host application or terminal. If access was denied, enable it under **System Settings → Privacy & Security → Calendars**, then run the command again. Use `pnpm run setup -- calendar clear` to remove only the local selection; existing events are never changed.
+`calendar list` is the explicit full-access permission request. Select only an existing writable Calendar; Local DevLog never creates, renames, or deletes a Calendar. If denied, enable access under **System Settings → Privacy & Security → Calendars** and retry.
 
-Calendar publication is also two-phase:
+The bridge is built from source and ad-hoc signed. Its Info.plist contains `NSCalendarsFullAccessUsageDescription`, and it targets macOS 14. Rebuilding after a code change may require permission again because an ad-hoc code identity is tied to that build. See [Installation](docs/installation.md) for signing and future notarized-binary requirements.
 
-1. Call `validate_calendar_connection` without `requestPermission` to inspect current permission and configuration. Set `requestPermission: true` only when the user explicitly wants the macOS prompt.
-2. Call `preview_calendar_publication` with an approved `draftId` and exact approved `version`.
-3. Review the target Calendar, all-day event title/body, Notion links, and `previewFingerprint`.
-4. Call `publish_to_calendar` with the same fingerprint. Native Elicitation or the exact returned fallback phrase is required before EventKit writes.
-5. Call `get_calendar_publication_status` to verify the local record and current EventKit event.
+## Daily development log workflow
 
-The event date uses the Draft's configured IANA timezone; Git timestamps are never interpreted as work start or end times. The body contains the summary, repository work, next actions, Draft/version marker, and any already-synced Notion Work Log links.
+1. Ask the MCP client to call `get_daily_activity` for a real local date and summarize only the returned Git evidence.
+2. Save the proposal with `save_daily_draft`, including its `sourceFingerprint` and source event IDs. Saving does not approve anything.
+3. Review with `get_daily_draft` or `list_daily_drafts`; edit with `update_daily_draft` and the current `expectedVersion`.
+4. Explicitly approve one `draftId` and `version` through `approve_daily_draft`.
+5. Preview and separately authorize either external target.
 
-State is stored in `calendar-publications.json`, separately from Notion. If EventKit succeeds before local state can be saved, retry finds the event by its stable Local DevLog marker. If the user deletes or moves the event, the status reports `MISSING` or `MOVED`; a newly confirmed publication creates a replacement in the configured Calendar without modifying the moved event.
+Approved drafts are immutable. New Git activity after approval produces `sourceChangedAfterApproval`; v0.5.0 does not automatically amend already published records.
 
-Calendar uses the same `workDate + timezone` daily identity as Notion. A different Draft cannot create a second event for that identity. Existing legacy events remain unchanged and are recognized through their stored EventKit identifier and marker.
+### Publish to Notion
 
-If new Git activity appears after approval, publication previews and status responses report `sourceChangedAfterApproval`. MVP publication never edits an already-published Work Log or Calendar event; changing published content requires a future explicit amendment workflow.
+1. Call `preview_notion_publication` with the approved version and zero-based `selectedNextActionIndexes`.
+2. Review the single Work Log, selected Tasks, Local IDs, and `previewFingerprint`.
+3. Explicitly confirm `publish_to_notion` with the same selection and fingerprint.
+4. Check `get_notion_publication_status` and retry only failed items when necessary.
 
-The read-only live check is opt-in:
+All Work Items are grouped by Repository in one Work Log body. Only selected Next Actions become Tasks. Approval alone never publishes.
+
+### Publish to Apple Calendar
+
+1. Optionally call `validate_calendar_connection` with `requestPermission: false`.
+2. Call `preview_calendar_publication` for the exact approved version.
+3. Review the Calendar, all-day date, body, Notion links, and `previewFingerprint`.
+4. Explicitly confirm `publish_to_calendar` with the same fingerprint.
+5. Check `get_calendar_publication_status`.
+
+The event uses the Draft's IANA timezone and never treats Git timestamps as work hours. Notion and Calendar publication states are independent.
+
+## Duplicate prevention
+
+The daily identity is `workDate + timezone`, not the Draft ID. A day can have:
+
+- one Notion Work Log containing every Repository's approved Work Items;
+- one Apple Calendar all-day event;
+- any explicitly selected Next Action Tasks.
+
+Retrying the same Draft adopts or skips existing records. A different Draft for an already published daily identity returns `DAILY_PUBLICATION_CONFLICT`; Local DevLog never silently overwrites or deletes the existing record.
+
+## Security and local data
+
+The default data directory is:
+
+```text
+~/Library/Application Support/local-devlog-mcp/
+```
+
+It contains `config.json`, `events.json`, `drafts.json`, `notion-publications.json`, and `calendar-publications.json`. `LOCAL_DEVLOG_DATA_DIR` overrides this location for isolated tests. Files are written with restrictive permissions and atomic replacement; no Git diffs are stored.
+
+The Notion token remains in the ignored `.env` file or process environment. Remote URLs and commit subjects are redacted for common credentials before persistence. stdio stdout is reserved for MCP protocol messages; diagnostics use stderr.
+
+MCP Tools validate input with Zod and external writes require a persisted approved Draft, exact version, matching preview fingerprint, and a second confirmation. Native Elicitation is the strongest supported boundary. On clients without it, the exact-phrase fallback cannot prove human presence because an AI client can reproduce text; review the stored `approvalMethod` and enter publication confirmations yourself.
+
+## Testing
 
 ```bash
+pnpm install --frozen-lockfile
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm audit --audit-level moderate
+```
+
+Normal tests use temporary Git repositories and mock Notion/EventKit adapters. They do not touch the user's repositories or external data. Read-only/live and write integrations are explicit opt-ins:
+
+```bash
+pnpm test:notion:integration
 pnpm test:calendar:integration
+# Do not run test:calendar:write without reviewing its required preview and confirmation.
 ```
 
-The write integration test additionally requires `CALENDAR_TEST_DRAFT_ID`, `CALENDAR_TEST_DRAFT_VERSION`, and the exact `CALENDAR_PUBLICATION_CONFIRMATION` returned by the preview. Do not run `pnpm test:calendar:write` without reviewing that preview.
+## FAQ
 
-## Repository setup
+- **Why is a successful `git push` not marked as proven?** The hook runs before Git knows the outcome. Later remote equality is evidence about current ref state, not proof of which command changed it.
+- **Why did setup reject my hook?** Automatic chaining could change stdin and exit behavior, so existing hooks are protected.
+- **Why is the MCP command silent?** A stdio server waits for a client; silence is expected.
+- **Why did Calendar permission appear again?** The locally ad-hoc signed bridge changed after rebuilding.
+- **Can the project update an already published day?** Not in v0.5.0; use a future explicit amendment workflow.
+- **Where are detailed fixes?** See [Troubleshooting](docs/troubleshooting.md).
 
-Configuration, events, drafts, and publication state are stored outside this checkout at `~/Library/Application Support/local-devlog-mcp/`. The Notion token remains in `.env` or the process environment and is never copied into local JSON. No diff content is stored.
+## Project status and license
 
-```bash
-# Build first because installed hooks call dist/git/hook-runner.js.
-pnpm build
+See [Architecture](docs/architecture.md), [Roadmap](docs/roadmap.md), and [Changelog](CHANGELOG.md). Slack and KakaoTalk remain future ideas only.
 
-# Add one or more repositories and install their hooks.
-pnpm run setup -- add ~/Projects/one ~/Projects/two
-
-# Show registered repositories and the active data directory.
-pnpm run setup -- list
-
-# Change the calendar timezone used by get_daily_activity.
-pnpm run setup -- timezone America/Los_Angeles
-
-# Select the only Calendar Local DevLog may write to.
-pnpm run setup -- calendar list
-pnpm run setup -- calendar set <calendar-identifier>
-
-# Remove only the matching Local DevLog hook and registration.
-pnpm run setup -- remove ~/Projects/one
-```
-
-Use `pnpm run setup`, including `run`: pnpm 10 reserves `pnpm setup` for configuring pnpm itself and does not dispatch the project script.
-
-For isolated testing, `LOCAL_DEVLOG_DATA_DIR` overrides the data directory. `config.example.json` documents the persisted configuration version but repository entries should be created through `pnpm run setup`.
-
-## Security and Git behavior
-`pre-push` executes before a push succeeds. Captured events are attempts, not proof of remote publication. `REMOTE_MATCH` means only that the requested commit or deletion agrees with the currently observed remote state; it does not prove which command produced that state.
-
-Hook collection failures print a diagnostic to stderr and allow the push to continue. Setup refuses to overwrite an existing `pre-push` hook because automatically combining arbitrary hook scripts can change stdin and exit-code behavior. Removal checks the exact installed hook hash and never deletes a modified or third-party hook. Repository-local `core.hooksPath` settings are respected; external paths are refused because a shared hook cannot safely embed one repository identity.
-
-## Manual macOS check
-
-1. Run `pnpm build`, then register a temporary repository with `pnpm run setup -- add <path>`.
-2. Push to a local bare repository while the MCP server is stopped.
-3. Confirm `events.json` appears under `~/Library/Application Support/local-devlog-mcp/`.
-4. Start Codex, call `get_daily_activity` for the local date, and confirm the event is labeled as a push attempt.
-5. Run `pnpm run setup -- remove <path>` and confirm unrelated hook files are untouched.
-
-## Roadmap
-See `docs/roadmap.md`. Slack and KakaoTalk are future ideas only (`docs/future-extensions.md`).
-
-## License
-MIT (see LICENSE).
+Licensed under the MIT License; see [LICENSE](LICENSE).
