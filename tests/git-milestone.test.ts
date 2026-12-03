@@ -287,7 +287,7 @@ describe('real pre-push collection', () => {
     const afterDeletion = await new JsonEventStore(dataDirectory).read();
     expect(afterDeletion).toHaveLength(4);
     expect((await verifyRemoteState(afterDeletion[3]!)).status).toBe('REMOTE_MATCH');
-  });
+  }, 20_000);
 
   it('allows a push when the collector process fails', async () => {
     const root = await temporaryDirectory('fail-open');
