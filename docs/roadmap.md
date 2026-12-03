@@ -24,4 +24,4 @@ If calendar permissions delay delivery, release Notion-first beta and label Cale
 - Milestone 4: Swift EventKit bridge, explicit Calendar publication, duplicate recovery, and independent Notion/Calendar state implemented. Live Calendar write verification remains opt-in and must be explicitly approved.
 - Milestone 4.1: one Work Log and one Calendar event per `workDate + timezone`, cross-Draft conflict detection, and post-approval activity warnings implemented.
 - Milestone 5: v0.5.0 source-release documentation, clean-install validation, dependency security review, and macOS CI implemented. Live external writes remain explicit opt-in checks.
-- Milestone 6: read-only setup Doctor for toolchain, build, configuration, Hook, stdio, Notion, and Calendar diagnostics implemented. Interactive setup remains a future usability improvement.
+- Milestone 6 (v0.6.0): read-only setup Doctor for toolchain, build, configuration, Hook, stdio, Notion, and Calendar diagnostics implemented. Interactive setup remains a future usability improvement.

@@ -2,12 +2,17 @@
 
 All notable changes to this project are documented here.
 
-## [Unreleased]
+## [0.6.0] - 2026-12-03
 
 ### Added
 
 - Read-only `pnpm run setup -- doctor` diagnostics for required tools, build artifacts, configuration, registered Git Hooks, MCP stdio connectivity, and optional Notion/Calendar readiness.
 - Actionable setup guidance with failure-aware exit codes and no permission requests or external writes.
+
+### Changed
+
+- Migrated GitHub Actions from the retired macOS 14 image to the supported macOS 15 image.
+- Pinned patched transitive MCP SDK dependencies to clear known security advisories.
 
 ## [0.5.0] - 2026-10-25
 

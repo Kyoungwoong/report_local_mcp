@@ -2,7 +2,7 @@
 
 Local DevLog MCP is a macOS-first, single-user MCP server that turns Git push attempts from multiple repositories into one reviewable daily development log. The MCP client supplies the AI; this project does not call an external LLM API or run a background daemon.
 
-**Current release candidate: v0.5.0.** The implemented workflow is Git collection → AI-proposed Daily Draft → explicit approval → one Notion Work Log and one Apple Calendar all-day event per work date and timezone.
+**Current release: v0.6.0.** The implemented workflow is Git collection → AI-proposed Daily Draft → explicit approval → one Notion Work Log and one Apple Calendar all-day event per work date and timezone.
 
 ## How it works
 
@@ -115,7 +115,7 @@ For a source checkout in Claude Desktop, edit `~/Library/Application Support/Cla
 }
 ```
 
-Fully quit and reopen Claude Desktop, then inspect Local MCP servers/Connectors and call `ping`. Anthropic recommends packaged desktop extensions for one-click distribution; v0.5.0 is a clone-and-build source release, not an `.mcpb` package.
+Fully quit and reopen Claude Desktop, then inspect Local MCP servers/Connectors and call `ping`. Anthropic recommends packaged desktop extensions for one-click distribution; v0.6.0 is a clone-and-build source release, not an `.mcpb` package.
 
 MCP Apps and native form Elicitation depend on host support. Every Tool still returns structured JSON and text fallback when the UI is unavailable.
 
@@ -200,7 +200,7 @@ The bridge is built from source and ad-hoc signed. Its Info.plist contains `NSCa
 4. Explicitly approve one `draftId` and `version` through `approve_daily_draft`.
 5. Preview and separately authorize either external target.
 
-Approved drafts are immutable. New Git activity after approval produces `sourceChangedAfterApproval`; v0.5.0 does not automatically amend already published records.
+Approved drafts are immutable. New Git activity after approval produces `sourceChangedAfterApproval`; v0.6.0 does not automatically amend already published records.
 
 ### Publish to Notion
 
@@ -269,7 +269,7 @@ pnpm test:calendar:integration
 - **Why did setup reject my hook?** Automatic chaining could change stdin and exit behavior, so existing hooks are protected.
 - **Why is the MCP command silent?** A stdio server waits for a client; silence is expected.
 - **Why did Calendar permission appear again?** The locally ad-hoc signed bridge changed after rebuilding.
-- **Can the project update an already published day?** Not in v0.5.0; use a future explicit amendment workflow.
+- **Can the project update an already published day?** Not in v0.6.0; use a future explicit amendment workflow.
 - **Where are detailed fixes?** See [Troubleshooting](docs/troubleshooting.md).
 
 ## Project status and license
