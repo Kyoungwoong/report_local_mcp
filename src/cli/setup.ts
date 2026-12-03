@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CalendarAdapter } from '../adapters/calendar.js';
 import { getDataDirectory, loadConfig, saveConfig } from '../config/index.js';
+import { doctorExitCode, formatDoctorReport, runDoctor } from '../services/doctor.js';
 import { addRepository, removeRepository, updateTimezone } from '../services/repositories.js';
 
 const packageRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -14,6 +15,7 @@ function usage(): void {
   process.stdout.write(`  pnpm run setup -- add <repository> [repository...]\n`);
   process.stdout.write(`  pnpm run setup -- remove <repository> [repository...]\n`);
   process.stdout.write(`  pnpm run setup -- list\n`);
+  process.stdout.write(`  pnpm run setup -- doctor\n`);
   process.stdout.write(`  pnpm run setup -- timezone <IANA timezone>\n`);
   process.stdout.write(`  pnpm run setup -- calendar list\n`);
   process.stdout.write(`  pnpm run setup -- calendar set <calendar-identifier>\n`);
@@ -69,7 +71,7 @@ async function main(args: string[]): Promise<void> {
     usage();
     return;
   }
-  const command = ['add', 'remove', 'list', 'timezone', 'calendar'].includes(args[0] ?? '') ? args[0] : 'add';
+  const command = ['add', 'remove', 'list', 'doctor', 'timezone', 'calendar'].includes(args[0] ?? '') ? args[0] : 'add';
   const values = command === args[0] ? args.slice(1) : args;
 
   if (command === 'calendar') {
@@ -80,6 +82,13 @@ async function main(args: string[]): Promise<void> {
   if (command === 'list') {
     const config = await loadConfig(dataDirectory);
     process.stdout.write(`${JSON.stringify({ dataDirectory, ...config }, null, 2)}\n`);
+    return;
+  }
+  if (command === 'doctor') {
+    if (values.length !== 0) throw new Error('doctor takes no arguments');
+    const report = await runDoctor({ packageRoot, dataDirectory });
+    process.stdout.write(formatDoctorReport(report));
+    process.exitCode = doctorExitCode(report);
     return;
   }
   if (command === 'timezone') {

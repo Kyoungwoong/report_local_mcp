@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased]
+
+### Added
+
+- Read-only `pnpm run setup -- doctor` diagnostics for required tools, build artifacts, configuration, registered Git Hooks, MCP stdio connectivity, and optional Notion/Calendar readiness.
+- Actionable setup guidance with failure-aware exit codes and no permission requests or external writes.
+
 ## [0.5.0] - 2026-10-25
 
 ### Added

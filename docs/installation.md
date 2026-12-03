@@ -26,6 +26,16 @@ pnpm build
 
 `dist/index.js` is the MCP entry point. `dist/native/LocalDevLogCalendarBridge.app` is built and ad-hoc signed locally; `dist` is intentionally not committed.
 
+## Run the setup Doctor
+
+```bash
+pnpm run setup -- doctor
+```
+
+Doctor is read-only. It checks required tool versions, build artifacts, configuration, registered repository Hooks, MCP stdio `ping`, and any configured Notion or Calendar connection. It does not create the data directory, repair configuration, replace Hooks, request Calendar permission, or write external records.
+
+The command exits with status 1 only when a required component is broken. Optional Notion or Calendar setup can be skipped, and configured optional integrations report warnings without making the core installation fail.
+
 ## Connect an MCP client
 
 Find absolute executable paths first:

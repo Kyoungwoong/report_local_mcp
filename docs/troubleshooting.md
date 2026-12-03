@@ -1,5 +1,9 @@
 # Troubleshooting
 
+## Start with the setup Doctor
+
+Run `pnpm run setup -- doctor` from the project checkout. It verifies the local build, stdio `ping`, registered Repository Hooks, and configured integrations without changing them. Follow its **Next actions** in order. A failed Doctor exits with status 1; optional unconfigured integrations are skipped.
+
 ## The MCP server appears to hang
 
 That is normal when `node dist/index.js` is run directly: a stdio server waits for an MCP client on stdin and must not print diagnostics to stdout. Use the client's MCP status screen or call `ping` instead.

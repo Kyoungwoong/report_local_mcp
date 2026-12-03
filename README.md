@@ -57,6 +57,18 @@ pnpm build
 
 The build produces `dist/index.js`, the self-contained MCP App, and an ad-hoc signed Calendar bridge. See [Installation](docs/installation.md) for the clean-install and upgrade checklist.
 
+## Diagnose an installation
+
+Run the read-only Doctor after building or whenever setup stops working:
+
+```bash
+pnpm run setup -- doctor
+```
+
+Doctor checks the supported macOS, Node.js, pnpm, Git, Xcode tools, built server and Calendar bridge, local configuration, registered repositories and managed Hooks, stdio `ping`, and configured Notion/Calendar connections. It never installs software, changes configuration or Hooks, requests Calendar permission, or writes to Notion or Calendar.
+
+`FAIL` results make the command exit with status 1. Optional integrations that are not configured are `SKIP`; configured integration problems and non-core tool differences are `WARN` and keep exit status 0. Follow the deduplicated **Next actions** printed at the end.
+
 ## Connect from Codex
 
 Use absolute paths. `command -v node` prints the Node executable and `pwd` prints the checkout path.
