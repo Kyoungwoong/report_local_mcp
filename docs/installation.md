@@ -36,6 +36,16 @@ Doctor is read-only. It checks required tool versions, build artifacts, configur
 
 The command exits with status 1 only when a required component is broken. Optional Notion or Calendar setup can be skipped, and configured optional integrations report warnings without making the core installation fail.
 
+## Run guided local setup
+
+On the development branch after v0.6.0, run:
+
+```bash
+pnpm run setup -- init
+```
+
+The assistant collects a timezone and zero or more Git repository paths, validates the proposed repositories, and prints a preview before changing local configuration or installing managed hooks. Declining the confirmation leaves both untouched. After applying the plan it runs Setup Doctor. Notion credentials and Apple Calendar permission are intentionally outside this flow.
+
 ## Connect an MCP client
 
 Find absolute executable paths first:
@@ -52,6 +62,7 @@ Use those values in the Codex or Claude examples in the README. GUI applications
 Build before registration because each installed hook points to the built collector in this checkout:
 
 ```bash
+pnpm run setup -- init
 pnpm run setup -- add /absolute/path/to/repository
 pnpm run setup -- list
 pnpm run setup -- remove /absolute/path/to/repository

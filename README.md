@@ -69,6 +69,16 @@ Doctor checks the supported macOS, Node.js, pnpm, Git, Xcode tools, built server
 
 `FAIL` results make the command exit with status 1. Optional integrations that are not configured are `SKIP`; configured integration problems and non-core tool differences are `WARN` and keep exit status 0. Follow the deduplicated **Next actions** printed at the end.
 
+## Guided local setup
+
+The development branch after v0.6.0 includes a preview-first setup assistant:
+
+```bash
+pnpm run setup -- init
+```
+
+It prompts for an IANA timezone and any Git repositories to register, validates them without writing, shows the exact local changes, and applies them only after confirmation. It then runs the read-only Doctor. The assistant never asks for Notion secrets, requests Calendar permission, or publishes external records; those integrations remain separate explicit steps.
+
 ## Connect from Codex
 
 Use absolute paths. `command -v node` prints the Node executable and `pwd` prints the checkout path.
@@ -124,6 +134,7 @@ MCP Apps and native form Elicitation depend on host support. Every Tool still re
 Build first because installed hooks use absolute paths to Node and `dist/git/hook-runner.js`:
 
 ```bash
+pnpm run setup -- init
 pnpm run setup -- add /absolute/path/to/repository-one /absolute/path/to/repository-two
 pnpm run setup -- list
 pnpm run setup -- timezone Asia/Seoul
@@ -132,7 +143,7 @@ pnpm run setup -- remove /absolute/path/to/repository-one
 
 Use `pnpm run setup`, including `run`: pnpm 10 reserves `pnpm setup` for pnpm itself.
 
-Setup validates each Git repository and prevents duplicate registration. It respects repository-local `core.hooksPath`, refuses external/shared hook paths, and refuses to overwrite an existing `pre-push`. Removal verifies the exact installed hook hash and never deletes a modified or third-party hook. Moving this checkout or changing the Node executable requires removing and re-adding registered repositories.
+Use `init` for guided first-time setup or the individual commands for scripting and later changes. Setup validates each Git repository and prevents duplicate registration. It respects repository-local `core.hooksPath`, refuses external/shared hook paths, and refuses to overwrite an existing `pre-push`. Removal verifies the exact installed hook hash and never deletes a modified or third-party hook. Moving this checkout or changing the Node executable requires removing and re-adding registered repositories.
 
 ## Configure Notion
 
@@ -274,6 +285,6 @@ pnpm test:calendar:integration
 
 ## Project status and license
 
-See [Architecture](docs/architecture.md), [Roadmap](docs/roadmap.md), and [Changelog](CHANGELOG.md). Slack and KakaoTalk remain future ideas only.
+See [Architecture](docs/architecture.md), [Roadmap](docs/roadmap.md), and [Changelog](CHANGELOG.md). Sanitized installation and Doctor feedback is welcome in [GitHub issue #1](https://github.com/Kyoungwoong/report_local_mcp/issues/1); never post tokens, `.env` contents, private repository URLs, or local activity data. Slack and KakaoTalk remain future ideas only.
 
 Licensed under the MIT License; see [LICENSE](LICENSE).

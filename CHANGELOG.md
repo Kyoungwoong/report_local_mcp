@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased]
+
+### Added
+
+- Preview-first `pnpm run setup -- init` guidance for timezone and Git repository registration, followed by the read-only Setup Doctor.
+- A public [v0.6.0 setup feedback issue](https://github.com/Kyoungwoong/report_local_mcp/issues/1) for collecting sanitized onboarding problems.
+
 ## [0.6.0] - 2026-12-03
 
 ### Added

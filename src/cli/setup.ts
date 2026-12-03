@@ -1,10 +1,12 @@
 import { access } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { CalendarAdapter } from '../adapters/calendar.js';
 import { getDataDirectory, loadConfig, saveConfig } from '../config/index.js';
 import { doctorExitCode, formatDoctorReport, runDoctor } from '../services/doctor.js';
 import { addRepository, removeRepository, updateTimezone } from '../services/repositories.js';
+import { runSetupInit } from '../services/setup-init.js';
 
 const packageRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const runnerPath = resolve(packageRoot, 'dist/git/hook-runner.js');
@@ -12,6 +14,7 @@ const dataDirectory = getDataDirectory();
 
 function usage(): void {
   process.stdout.write(`Local DevLog MCP setup\n\n`);
+  process.stdout.write(`  pnpm run setup -- init\n`);
   process.stdout.write(`  pnpm run setup -- add <repository> [repository...]\n`);
   process.stdout.write(`  pnpm run setup -- remove <repository> [repository...]\n`);
   process.stdout.write(`  pnpm run setup -- list\n`);
@@ -71,8 +74,29 @@ async function main(args: string[]): Promise<void> {
     usage();
     return;
   }
-  const command = ['add', 'remove', 'list', 'doctor', 'timezone', 'calendar'].includes(args[0] ?? '') ? args[0] : 'add';
+  const command = ['init', 'add', 'remove', 'list', 'doctor', 'timezone', 'calendar'].includes(args[0] ?? '') ? args[0] : 'add';
   const values = command === args[0] ? args.slice(1) : args;
+
+  if (command === 'init') {
+    if (values.length !== 0) throw new Error('init takes no arguments');
+    const readline = createInterface({ input: process.stdin, output: process.stdout });
+    try {
+      const result = await runSetupInit({
+        packageRoot,
+        dataDirectory,
+        nodePath: process.execPath,
+        runnerPath,
+        io: {
+          ask: (question) => readline.question(question),
+          write: (message) => process.stdout.write(message),
+        },
+      });
+      process.exitCode = result.exitCode;
+    } finally {
+      readline.close();
+    }
+    return;
+  }
 
   if (command === 'calendar') {
     await configureCalendar(values);
