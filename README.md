@@ -2,7 +2,7 @@
 
 Local DevLog MCP is a macOS-first, single-user MCP server that turns Git push attempts from multiple repositories into one reviewable daily development log. The MCP client supplies the AI; this project does not call an external LLM API or run a background daemon.
 
-**Current release: v0.7.0.** The implemented workflow is Git collection → AI-proposed Daily Draft → explicit approval → one Notion Work Log and one Apple Calendar all-day event per work date and timezone.
+**Current release: v0.8.0.** The implemented workflow is Git collection → AI-proposed Daily Draft → explicit approval → one Notion Work Log and one Apple Calendar all-day event per work date and timezone.
 
 ## How it works
 
@@ -125,7 +125,7 @@ For a source checkout in Claude Desktop, edit `~/Library/Application Support/Cla
 }
 ```
 
-Fully quit and reopen Claude Desktop, then inspect Local MCP servers/Connectors and call `ping`. Anthropic recommends packaged desktop extensions for one-click distribution; v0.7.0 is a clone-and-build source release, not an `.mcpb` package.
+Fully quit and reopen Claude Desktop, then inspect Local MCP servers/Connectors and call `ping`. Anthropic recommends packaged desktop extensions for one-click distribution; v0.8.0 is a clone-and-build source release, not an `.mcpb` package.
 
 MCP Apps and native form Elicitation depend on host support. Every Tool still returns structured JSON and text fallback when the UI is unavailable.
 
@@ -233,7 +233,7 @@ The bridge is built from source and ad-hoc signed. Its Info.plist contains `NSCa
 4. Explicitly approve one `draftId` and `version` through `approve_daily_draft`.
 5. Preview and separately authorize either external target.
 
-Approved drafts are immutable. New Git activity after approval produces `sourceChangedAfterApproval`; v0.7.0 does not automatically amend already published records.
+Approved drafts are immutable. New Git activity after approval produces `sourceChangedAfterApproval`; v0.8.0 does not automatically amend already published records.
 
 ### Publish to Notion
 
@@ -263,6 +263,20 @@ The daily identity is `workDate + timezone`, not the Draft ID. A day can have:
 - any explicitly selected Next Action Tasks.
 
 Retrying the same Draft adopts or skips existing records. A different Draft for an already published daily identity returns `DAILY_PUBLICATION_CONFLICT`; Local DevLog never silently overwrites or deletes the existing record.
+
+## Weekly retrospectives
+
+Ask your MCP client: “이번 주에 승인한 일지로 프로젝트별 성과, 기술적 고민과 해결 과정, 설계 근거, 미완료 작업, 다음 주 계획과 면접 사례를 정리해 줘. 근거 날짜를 적고 초안으로 저장해 줘.”
+
+1. Call `get_weekly_review` with any `date` in the Monday–Sunday week. The configured timezone is the default. Only approved daily revisions in that timezone are included. Missing dates mean there is no approved entry. Do not infer inactivity or task completion.
+2. The client model writes the seven sections from the returned evidence. Call `save_weekly_review` with date, timezone, sourceFingerprint, expectedVersion (0 for creation, current version for edits) and content. Each section is an array of `{"text":"…","dates":["2026-12-21"]}`. Use empty arrays for unsupported claims. The keys are `achievements`, `projects`, `problems`, `decisions`, `unfinished`, `nextWeek`, and `interview`. The server verifies cited dates. Review the claims yourself.
+3. Inspect the Markdown and source warnings. Call `approve_weekly_review` with date, timezone, id and version after explicit approval. Refresh and revise if daily sources changed. An approved week is immutable even if another day is approved later.
+4. Optionally share a dedicated **Weekly Reports** data source with the Notion integration. Set `NOTION_TOKEN` and `NOTION_WEEKLY_REPORTS_DATA_SOURCE_ID` in the environment or .env. Required properties are **Name** (title), **Week Start** (date), and **Local ID** (rich text). Preview checks these properties without modifying the schema.
+5. Call `preview_weekly_notion_publication` with the same identity. Review the destination and full page. After separate consent, pass the identity and previewFingerprint to `publish_weekly_to_notion`. Clients without form elicitation must ask the user to type the exact returned phrase for each action. This fallback cannot verify human presence.
+
+Weekly revisions and publication receipts live under `weekly/` in the local data directory. If a write response was lost, preview again to locate the page by Local ID. If the status remains UNCERTAIN, inspect Notion before reconciling the receipt. The server blocks another create while the outcome is unknown.
+
+See the [development TODO](TODO.md) for upcoming work.
 
 ## Security and local data
 
@@ -302,7 +316,7 @@ pnpm test:calendar:integration
 - **Why did setup reject my hook?** Automatic chaining could change stdin and exit behavior, so existing hooks are protected.
 - **Why is the MCP command silent?** A stdio server waits for a client; silence is expected.
 - **Why did Calendar permission appear again?** The locally ad-hoc signed bridge changed after rebuilding.
-- **Can the project update an already published day?** Not in v0.7.0; use a future explicit amendment workflow.
+- **Can the project update an already published day?** Not in v0.8.0; use a future explicit amendment workflow.
 - **Where are detailed fixes?** See [Troubleshooting](docs/troubleshooting.md).
 
 ## Project status and license

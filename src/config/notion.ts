@@ -43,10 +43,10 @@ function parseEnvFile(contents: string): Record<string, string> {
   return values;
 }
 
-export async function loadNotionEnvironment(
+async function notionValues(
   environment: NodeJS.ProcessEnv = process.env,
   envFilePath = getDefaultNotionEnvFilePath(),
-): Promise<NotionEnvironment> {
+): Promise<Record<string, string>> {
   let fileValues: Record<string, string> = {};
   try {
     fileValues = parseEnvFile(await readFile(envFilePath, 'utf8'));
@@ -56,6 +56,7 @@ export async function loadNotionEnvironment(
   const merged = { ...fileValues };
   for (const key of Object.keys(fileValues).concat([
     'NOTION_TOKEN',
+    'NOTION_WEEKLY_REPORTS_DATA_SOURCE_ID',
     'NOTION_TASKS_DATABASE_ID',
     'NOTION_TASKS_DATA_SOURCE_ID',
     'NOTION_WORKLOGS_DATABASE_ID',
@@ -63,7 +64,22 @@ export async function loadNotionEnvironment(
   ])) {
     if (environment[key]) merged[key] = environment[key]!;
   }
-  const parsed = NotionEnvironmentSchema.safeParse(merged);
+  return merged;
+}
+
+export async function weeklyNotionConfig() {
+  const values = await notionValues();
+  const token = values.NOTION_TOKEN;
+  const target = values.NOTION_WEEKLY_REPORTS_DATA_SOURCE_ID?.replaceAll('-', '').toLowerCase();
+  if (!token || !target || !/^[0-9a-f]{32}$/.test(target)) throw new Error('WEEKLY_NOTION_CONFIG_REQUIRED');
+  return { token, target };
+}
+
+export async function loadNotionEnvironment(
+  environment: NodeJS.ProcessEnv = process.env,
+  envFilePath = getDefaultNotionEnvFilePath(),
+): Promise<NotionEnvironment> {
+  const parsed = NotionEnvironmentSchema.safeParse(await notionValues(environment, envFilePath));
   if (!parsed.success) throw new Error('Notion environment configuration is missing or invalid');
   return {
     token: parsed.data.NOTION_TOKEN,

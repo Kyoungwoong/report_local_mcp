@@ -28,6 +28,10 @@ PENDING <-> REJECTED -> APPROVED -> (future: Notion SYNCED/FAILED, Calendar SYNC
 - The MCP App is a self-contained optional view over the same Tools. It has no direct storage or network access, and clients without Apps support retain full JSON/text behavior.
 - Approval must be explicit from the human, not inferred from model text. No external publication is permitted merely because a Tool was invoked.
 
+## Weekly retrospectives
+
+[ADR-0003](decisions/0003-weekly-reviews.md) defines the Monday and timezone identity. Only approved daily revisions supply weekly evidence. The MCP client summarizes, and the server verifies cited dates and versions. Each weekly report has its own approval and publication receipt. Approval and publication never trigger changes to daily records.
+
 ## Notion publication
 
 - Database containers and Data Sources are resolved separately using the pinned `2026-03-11` Notion API. Schema validation is read-only and never repairs user databases.
