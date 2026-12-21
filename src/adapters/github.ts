@@ -46,7 +46,11 @@ async function credential(name: string) {
 }
 
 export async function readGithubDay(names: string[], date: string, timezone: string, directory: string,
-  dayOf: (timestamp: string, timezone: string) => string, request = fetch) {
+  dayOf: (timestamp: string, timezone: string) => string, request = fetch, endDate = date) {
+  const inRange = (timestamp: string) => {
+    const day = dayOf(timestamp, timezone);
+    return day >= date && day <= endDate;
+  };
   const coverage: Coverage[] = [];
   const results: RemoteCommit[] = [];
   const stopAt = Date.now() + 25_000;
@@ -90,15 +94,15 @@ export async function readGithubDay(names: string[], date: string, timezone: str
       // UTC padding covers all IANA offsets, including DST transitions. Filter exactly below.
       const midnight = Date.parse(date + 'T00:00:00Z');
       const params = new URLSearchParams({ author: user.login, since: new Date(midnight - 86400000).toISOString(),
-        until: new Date(midnight + 172800000).toISOString() });
+        until: new Date(Date.parse(endDate + 'T00:00:00Z') + 172800000).toISOString() });
       const heads = new Map<string, string[]>();
       async function scanTip(tip: string, branches: string[]) {
-        const key = digest(JSON.stringify([repositoryKey, user.id, tip, date, timezone]));
+        const key = digest(JSON.stringify([repositoryKey, user.id, tip, date, timezone, endDate]));
         const file = join(directory, 'github-cache', key + '.json');
         const cached = await readFile(file, 'utf8').then(text => snapshot.parse(JSON.parse(text))).catch(() => undefined);
         const commits = cached?.commits ?? [];
         const merge = (entry: z.infer<typeof cachedCommit>) => {
-          if (dayOf(entry.committedAt, timezone) !== date) return;
+          if (!inRange(entry.committedAt)) return;
           const found = bySha.get(entry.sha);
           if (found) found.branches.push(...branches);
           else bySha.set(entry.sha, { ...entry, repository: name, repositoryKey, authorName: user.login,
@@ -113,7 +117,7 @@ export async function readGithubDay(names: string[], date: string, timezone: str
               if (row.author?.id !== user.id) continue;
               const committedAt = row.commit.committer?.date;
               if (!committedAt) { warn('MISSING_DATE'); continue; }
-              if (dayOf(committedAt, timezone) !== date) continue;
+              if (!inRange(committedAt)) continue;
               const subject = redactCommitSubject(row.commit.message.split(/[\r\n]/, 1)[0]!).slice(0, 500);
               const entry = { sha: row.sha, committedAt, subject };
               commits.push(entry);

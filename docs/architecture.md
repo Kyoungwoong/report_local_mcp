@@ -30,7 +30,7 @@ PENDING <-> REJECTED -> APPROVED -> (future: Notion SYNCED/FAILED, Calendar SYNC
 
 ## Weekly retrospectives
 
-[ADR-0003](decisions/0003-weekly-reviews.md) defines the Monday and timezone identity. Only approved daily revisions supply weekly evidence. The MCP client summarizes, and the server verifies cited dates and versions. Each weekly report has its own approval and publication receipt. Approval and publication never trigger changes to daily records.
+[ADR-0003](decisions/0003-weekly-reviews.md) defines the Monday and timezone identity. [ADR-0004](decisions/0004-weekly-evidence.md) adds pending drafts and Git evidence for gaps with separate provenance. The MCP client summarizes, and the server verifies cited dates and versions. Each weekly report has its own approval and publication receipt. Approval and publication never trigger changes to daily records.
 
 ## Notion publication
 

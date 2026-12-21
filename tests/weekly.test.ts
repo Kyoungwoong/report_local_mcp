@@ -6,9 +6,9 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { createServer } from '../src/server.js';
-import { WeeklyService } from '../src/services/weekly.js';
+import { hash, WeeklyService } from '../src/services/weekly.js';
 import { WeeklyPublisher } from '../src/services/weekly-publisher.js';
-import { writeJsonAtomic } from '../src/storage/json-store.js';
+import { JsonEventStore, writeJsonAtomic } from '../src/storage/json-store.js';
 
 const date = '2027-01-03';
 const timezone = 'Asia/Seoul';
@@ -39,20 +39,58 @@ beforeEach(async () => {
 });
 afterEach(async () => { await rm(directory, { recursive: true, force: true }); });
 
-it('isolates approved days by week and timezone across New Year', async () => {
+it('isolates evidence by week and timezone across New Year', async () => {
   await seed(approved, daily('2026-12-28'), daily('2026-12-27'), daily('2027-01-04'),
     daily('2026-12-29', 'PENDING'), daily('2026-12-30', 'REJECTED'), daily(date, 'APPROVED', 'UTC'));
   const { context } = await service.read(date);
   expect(context.weekStart).toBe('2026-12-28');
   expect(context.weekEnd).toBe(date);
-  expect(context.days.map(day => day.date)).toEqual(['2026-12-28', date]);
-  expect(context.missingDates).toHaveLength(5);
-  expect(context.projects[0]?.items).toHaveLength(2);
-  expect(context.warnings).toHaveLength(2);
+  expect(context.days.map(day => day.date)).toEqual(['2026-12-28', '2026-12-29', date]);
+  expect(context.missingDates).toHaveLength(4);
+  expect(context.projects[0]?.items).toHaveLength(3);
+  expect(context.days[1]?.kind).toBe('PENDING');
+});
+
+it('keeps the original approved-only fingerprint and reads v0.8.0 reports', async () => {
+  await seed(approved);
+  const sources = [{ date, draftId: approved.draftId, version: 1 }];
+  const fingerprint = hash([timezone, sources]);
+  const report = await service.save(date, timezone, 0, fingerprint, content);
+  const { file } = await service.read(date);
+  await writeJsonAtomic(file, [{ ...report, sources }]);
+  const restored = await service.read(date);
+  expect(restored.sourceChanged).toBe(false);
+  expect(restored.report?.sources[0]?.kind).toBe('APPROVED');
+});
+
+it('uses local evidence without exposing rejected text', async () => {
+  const day = '2025-01-02';
+  await seed(daily(day, 'REJECTED'));
+  await new JsonEventStore(directory).append([{
+    id: '1'.repeat(64), repositoryId: '2'.repeat(64), repositoryName: 'project', repositoryPath: join(directory, 'missing'),
+    remoteUrl: 'git@github.com:Dev/project.git', remoteName: 'origin', recordedAt: day + 'T00:00:00Z',
+    localRef: 'refs/heads/main', remoteRef: 'refs/heads/main', localSha: 'a'.repeat(40), remoteSha: '0'.repeat(40),
+    commits: [{ sha: 'a'.repeat(40), subject: 'fix', authorName: 'dev' }], commitsTruncated: false,
+  }]);
+  const { context } = await service.read(day);
+  expect(context.days).toMatchObject([{ kind: 'GIT', summary: '', workItems: [{ verification: 'UNKNOWN', details: 'fix' }] }]);
+  expect(context.warnings.join(' ')).toContain('원격 미확인');
+});
+
+it('blocks weekly approval after a pending source is approved', async () => {
+  const pending = daily(date, 'PENDING');
+  await seed(pending);
+  const { context } = await service.read(date);
+  const report = await service.save(date, timezone, 0, context.sourceFingerprint, content);
+  expect(report.sources[0]?.kind).toBe('PENDING');
+  const record = daily(date);
+  record.draftId = record.revisions[0]!.draftId = pending.draftId;
+  await seed(record);
+  await expect(service.approve(date, timezone, report.id, 1, 'MCP_ELICITATION')).rejects.toThrow('SOURCE_CHANGED');
 });
 
 it('rejects unsupported claims, stale revisions and changed approval sources', async () => {
-  await expect(service.save(date, timezone, 0, 'a'.repeat(64), content)).rejects.toThrow('NO_APPROVED_DAYS');
+  await expect(service.save(date, timezone, 0, 'a'.repeat(64), content)).rejects.toThrow('NO_WEEKLY_SOURCES');
   await seed(approved);
   const { context } = await service.read(date);
   await expect(service.save(date, timezone, 0, context.sourceFingerprint, { ...content,

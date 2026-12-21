@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here.
 
+## [0.8.1] - 2026-12-21
+
+- Weekly reviews can use pending drafts and Git evidence when approved days are missing. Source warnings and separate weekly approval remain visible.
+
 ## [0.8.0] - 2026-12-21
 
 - Added weekly retrospectives from approved daily entries with dated evidence, revisions, explicit approval and optional Notion Weekly Reports publication.

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { isValidTimeZone, loadConfig } from '../config/index.js';
 import { ApprovalMethodSchema, type ApprovalMethod } from '../drafts/types.js';
 import { JsonEventStore, withFileLock, writeJsonAtomic } from '../storage/json-store.js';
-import { isCalendarDate } from './activity.js';
+import { activityForDates, dateInTimeZone, isCalendarDate } from './activity.js';
 import { DailyDraftService } from './daily-log.js';
 
 export const weekDate = z.string().refine(isCalendarDate);
@@ -22,7 +22,11 @@ const headings = {
 const revision = z.object({
   id: z.string().uuid(), version: z.number().int().positive(), weekStart: weekDate, weekEnd: weekDate,
   timezone: z.string().refine(isValidTimeZone), sourceFingerprint: z.string().length(64),
-  sources: z.array(z.object({ date: weekDate, draftId: z.string().uuid(), version: z.number().int().positive() })).min(1),
+  sources: z.array(z.union([
+    z.object({ date: weekDate, draftId: z.string().uuid(), version: z.number().int().positive(),
+      kind: z.enum(['APPROVED', 'PENDING']).default('APPROVED') }),
+    z.object({ date: weekDate, kind: z.literal('GIT'), eventIds: z.array(z.string()).min(1), fingerprint: z.string().length(64) }),
+  ])).min(1),
   warnings: z.array(z.string()),
   content: weeklyContent, savedAt: z.string().datetime(),
   status: z.enum(['PENDING', 'APPROVED']), approvedAt: z.string().datetime().optional(),
@@ -35,7 +39,8 @@ export function hash(value: unknown) {
 
 export function renderWeekly(report: WeeklyReport) {
   const lines = [report.weekStart + ' ~ ' + report.weekEnd + ' (' + report.timezone + ')',
-    '승인 일지 ' + report.sources.length + '일 / 7일', ...report.warnings.map(w => '- 확인 필요: ' + w)];
+    '승인 일지 ' + report.sources.filter(s => s.kind === 'APPROVED').length + '일 / 7일',
+    ...report.warnings.map(w => '- 확인 필요: ' + w)];
   for (const [key, heading] of Object.entries(headings)) {
     const rows = report.content[key as keyof typeof headings];
     lines.push('', '## ' + heading, ...rows.map(row => '- ' + row.text + ' (' + row.dates.join(', ') + ')'));
@@ -45,26 +50,53 @@ export function renderWeekly(report: WeeklyReport) {
 }
 
 export async function weeklySources(directory: string, date: string, timezone?: string) {
-  const zone = timezone ?? (await loadConfig(directory)).timezone;
+  const config = await loadConfig(directory);
+  const zone = timezone ?? config.timezone;
   const monday = new Date(weekDate.parse(date) + 'T00:00:00Z');
   monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
   const dates = Array.from({ length: 7 }, (_, i) => new Date(monday.getTime() + i * 86400000).toISOString().slice(0, 10));
-  const approved = (await new DailyDraftService(directory).list({ timezone: zone, status: 'APPROVED' }))
-    .filter(d => dates.includes(d.workDate)).sort((a, b) => a.workDate.localeCompare(b.workDate));
-  const sources = approved.map(d => ({ date: d.workDate, draftId: d.draftId, version: d.version }));
+  const drafts = (await new DailyDraftService(directory).list({ timezone: zone }))
+    .filter(d => dates.includes(d.workDate) && d.status !== 'REJECTED');
+  const today = dateInTimeZone(new Date().toISOString(), zone);
+  const gaps = dates.filter(day => day <= today && !drafts.some(d => d.workDate === day));
+  const git = await activityForDates(gaps, directory, zone, config.githubRepositories ?? []);
+  const githubCoverage = git[0]?.githubCoverage ?? [];
+  const incomplete = githubCoverage.filter(repo => repo.status !== 'COMPLETE');
+  const sources: WeeklyReport['sources'] = drafts.map(d => ({ date: d.workDate, draftId: d.draftId,
+    version: d.version, kind: d.status === 'APPROVED' ? 'APPROVED' : 'PENDING' }));
   const names = new Map((await new JsonEventStore(directory).read()).map(e => [e.id, e.repositoryName]));
-  const days = approved.map(d => ({
-    date: d.workDate, summary: d.summary, warnings: d.approvalWarnings, nextActions: d.nextActions,
+  const draftDays = drafts.map(d => ({
+    date: d.workDate, kind: d.status, summary: d.summary, nextActions: d.nextActions,
+    warnings: [...d.approvalWarnings, ...(d.status === 'PENDING' ? ['PENDING · 미승인 초안'] : [])],
     workItems: d.workItems.map(item => ({
       repository: item.githubEvidence?.[0]?.repository ?? item.sourceEventIds.map(id => names.get(id)).find(Boolean) ?? item.repositoryId,
       title: item.title, details: item.details, verification: item.verificationStatus,
     })),
   }));
+  const gitDays = git.filter(day => day.activities.length).map(day => {
+    const eventIds = day.activities.map(a => a.eventId);
+    const fingerprint = hash(day.activities.map(a => [a.eventId, a.verification.status, a.commitsTruncated,
+      a.source === 'REMOTE_COMMIT' ? a.branches : a.branch, a.commits.map(c => [c.sha, c.subject])]));
+    sources.push({ date: day.date, kind: 'GIT', eventIds, fingerprint });
+    return { date: day.date, kind: 'GIT', summary: '', nextActions: [],
+      warnings: ['GIT · 일지 없이 수집된 근거. Push 성공이나 작업 시간은 추정할 수 없습니다.',
+        ...(day.activities.some(a => a.commitsTruncated) ? ['COMMITS_TRUNCATED'] : [])],
+      workItems: day.activities.map(a => ({
+        repository: a.repository.name, eventId: a.eventId, verification: a.verification.status,
+        title: a.source === 'REMOTE_COMMIT' ? 'GitHub 커밋' : '로컬 Push 시도',
+        details: a.commits.map(c => c.subject).join('\n'), commits: a.commits.map(({ sha, subject }) => ({ sha, subject })),
+        branches: a.source === 'REMOTE_COMMIT' ? a.branches : [a.branch],
+      })),
+    };
+  });
+  sources.sort((a, b) => a.date.localeCompare(b.date));
+  const days = [...draftDays, ...gitDays].sort((a, b) => a.date.localeCompare(b.date));
   const warnings = days.flatMap(day => [
     ...day.warnings.map(code => day.date + ' ' + code),
-    ...day.workItems.filter(item => item.verification === 'UNCONFIRMED')
+    ...day.workItems.filter(item => ['UNCONFIRMED', 'UNKNOWN', 'REMOTE_MISMATCH'].includes(item.verification))
       .map(item => day.date + ' ' + item.repository + ' · 원격 미확인'),
   ]);
+  warnings.push(...incomplete.map(repo => repo.repository + ' GitHub ' + repo.status));
   const projects = new Map<string, { date: string; title: string; verification: string }[]>();
   for (const day of days) {
     for (const item of day.workItems) {
@@ -73,9 +105,13 @@ export async function weeklySources(directory: string, date: string, timezone?: 
       projects.set(item.repository, items);
     }
   }
-  return { weekStart: dates[0]!, weekEnd: dates[6]!, timezone: zone, sources, days, warnings,
+  // Keep v0.8.0 fingerprints for unchanged approved daily evidence.
+  const evidence = sources.map(s => s.kind === 'APPROVED' ? { date: s.date, draftId: s.draftId, version: s.version } : s);
+  const missingDates = dates.filter(date => !days.some(day => day.date === date));
+  return { weekStart: dates[0]!, weekEnd: dates[6]!, timezone: zone, sources, days, warnings, githubCoverage,
+    unknownDates: incomplete.length ? missingDates.filter(day => gaps.includes(day)) : [],
     projects: Array.from(projects, ([repository, items]) => ({ repository, items })),
-    missingDates: dates.filter(date => !days.some(day => day.date === date)), sourceFingerprint: hash([zone, sources]) };
+    missingDates, sourceFingerprint: hash([zone, evidence, ...incomplete.map(r => [r.repository, r.status])]) };
 }
 
 export class WeeklyService {
@@ -83,6 +119,10 @@ export class WeeklyService {
 
   async read(date: string, timezone?: string) {
     const context = await weeklySources(this.directory, date, timezone);
+    return this.history(context);
+  }
+
+  private async history(context: Awaited<ReturnType<typeof weeklySources>>) {
     const key = hash([context.weekStart, context.timezone]);
     const file = join(this.directory, 'weekly', key + '.json');
     const raw = await readFile(file, 'utf8').catch(error => {
@@ -99,12 +139,12 @@ export class WeeklyService {
 
   async save(date: string, timezone: string, expectedVersion: number, sourceFingerprint: string,
     content: WeeklyReport['content']) {
-    const { file } = await this.read(date, timezone);
+    const { file, context } = await this.read(date, timezone);
     return withFileLock(file + '.lock', async () => {
-      const { context, report, revisions } = await this.read(date, timezone);
+      const { report, revisions } = await this.history(context);
       if (report?.status === 'APPROVED') throw new Error('WEEKLY_APPROVED');
       if ((report?.version ?? 0) !== expectedVersion) throw new Error('VERSION_CONFLICT');
-      if (!context.sources.length) throw new Error('NO_APPROVED_DAYS');
+      if (!context.sources.length) throw new Error('NO_WEEKLY_SOURCES');
       if (context.sourceFingerprint !== sourceFingerprint) throw new Error('SOURCE_CHANGED');
       const rows = Object.values(weeklyContent.parse(content)).flat();
       if (rows.some(row => row.dates.some(day => !context.sources.some(s => s.date === day)))) throw new Error('INVALID_SOURCE');
@@ -116,9 +156,9 @@ export class WeeklyService {
   }
 
   async approve(date: string, timezone: string, id: string, version: number, method: ApprovalMethod) {
-    const { file } = await this.read(date, timezone);
+    const { file, context } = await this.read(date, timezone);
     return withFileLock(file + '.lock', async () => {
-      const { report, revisions, sourceChanged } = await this.read(date, timezone);
+      const { report, revisions, sourceChanged } = await this.history(context);
       if (!report || report.id !== id || report.version !== version) throw new Error('VERSION_CONFLICT');
       if (report.status === 'APPROVED') return report;
       if (sourceChanged) throw new Error('SOURCE_CHANGED');

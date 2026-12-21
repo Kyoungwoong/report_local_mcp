@@ -5,7 +5,7 @@ import { ZERO_SHA } from '../git/types.js';
 import { verifyRemoteState } from '../git/verifier.js';
 import { JsonEventStore } from '../storage/json-store.js';
 
-function dateInTimeZone(isoTimestamp: string, timezone: string): string {
+export function dateInTimeZone(isoTimestamp: string, timezone: string): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: timezone,
     year: 'numeric',
@@ -42,10 +42,21 @@ export async function getDailyActivity(date: string, dataDirectory: string, time
   const config = await loadConfig(dataDirectory);
   const timezone = timezoneOverride ?? config.timezone;
   if (!isValidTimeZone(timezone)) throw new Error('timezone must be a valid IANA timezone');
-  const events = (await new JsonEventStore(dataDirectory).read())
+  return (await activityForDates([date], dataDirectory, timezone, config.githubRepositories ?? []))[0]!;
+}
+
+export async function activityForDates(dates: string[], dataDirectory: string, timezone: string, repositories: string[]) {
+  if (!dates.length) return [];
+  const allEvents = await new JsonEventStore(dataDirectory).read();
+  const github = await readGithubDay(repositories, dates[0]!, timezone, dataDirectory, dateInTimeZone, fetch, dates.at(-1)!);
+  return Promise.all(dates.map(date => assembleDay(date, timezone, allEvents, github)));
+}
+
+async function assembleDay(date: string, timezone: string, allEvents: Awaited<ReturnType<JsonEventStore['read']>>,
+  github: Awaited<ReturnType<typeof readGithubDay>>) {
+  const events = allEvents
     .filter(({ recordedAt }) => dateInTimeZone(recordedAt, timezone) === date)
     .sort((left, right) => left.recordedAt.localeCompare(right.recordedAt));
-  const github = await readGithubDay(config.githubRepositories ?? [], date, timezone, dataDirectory, dateInTimeZone);
   const localIds = new Map<string, string>();
   const matches = new Map<string, RemoteCommit[]>();
   const localCommits = new Map<string, string>();
@@ -57,6 +68,7 @@ export async function getDailyActivity(date: string, dataDirectory: string, time
   }
   const fingerprintIds = events.map(({ id }) => id);
   const remote = github.results.flatMap(item => {
+    if (dateInTimeZone(item.committedAt, timezone) !== date) return [];
     const { repository, repositoryKey, sha, subject, authorName, committedAt, branches } = item;
     const eventId = createHash('sha256').update('REMOTE_COMMIT:' + repositoryKey + ':' + sha).digest('hex');
     fingerprintIds.push(JSON.stringify([eventId, branches, committedAt, subject, item.pullRequests]));

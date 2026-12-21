@@ -28,3 +28,4 @@ If calendar permissions delay delivery, release Notion-first beta and label Cale
 - Milestone 7 (v0.7.0): preview-first guided timezone and repository setup implemented; Notion secrets, Calendar permission, and external publication remain separate explicit steps. Public onboarding feedback collection is ongoing.
 - Milestone 8 (v0.7.0): opt-in GitHub.com commit collection across current branches, merged with local daily evidence. Live verification is opt-in.
 - Milestone 9 (v0.8.0): weekly reviews from approved daily entries, versioned approval and optional Notion publication. Live Weekly Reports verification is pending. See [TODO](../TODO.md).
+- v0.8.1 adds weekly evidence from pending drafts and Git activity for missing days.

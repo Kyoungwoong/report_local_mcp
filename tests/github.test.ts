@@ -7,6 +7,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { saveConfig } from '../src/config/index.js';
 import { createServer } from '../src/server.js';
 import { getDailyActivity } from '../src/services/activity.js';
+import { WeeklyService } from '../src/services/weekly.js';
 import { DailyDraftService } from '../src/services/daily-log.js';
 import { JsonEventStore } from '../src/storage/json-store.js';
 
@@ -57,6 +58,22 @@ afterEach(async () => {
 });
 
 describe('GitHub daily sources', () => {
+  it('uses one history scan across weekly Git-only days and detects incomplete evidence', async () => {
+    const service = new WeeklyService(directory);
+    const { context } = await service.read(date);
+    expect(context.days.map(d => [d.date, d.kind])).toEqual([[date, 'GIT'], ['2026-10-24', 'GIT']]);
+    expect(api.mock.calls.filter(([url]) => new URL(url).pathname.endsWith('/commits'))).toHaveLength(1);
+    const report = await service.save(date, timezone, 0, context.sourceFingerprint, {
+      achievements: [{ text: 'Review', dates: [date] }], projects: [], problems: [], decisions: [],
+      unfinished: [], nextWeek: [], interview: [],
+    });
+    expect(report.status).toBe('PENDING');
+    branches.push({ name: 'topic', commit: { sha: other } });
+    fail = other;
+    const updated = await service.read(date);
+    expect(updated.context.unknownDates).toContain('2026-10-19');
+    expect(updated.sourceChanged).toBe(true);
+  });
   it('paginates branches, deduplicates shared history, filters author/date and caches safe fields', async () => {
     branches = Array.from({ length: 101 }, (_, i) => ({ name: 'feature/' + i, commit: { sha: i ? other : sha } }));
     const first = await getDailyActivity(date, directory);
