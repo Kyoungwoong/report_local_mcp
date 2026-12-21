@@ -12,6 +12,12 @@
 - External writes require persisted approval and per-target idempotency records.
 - Future Slack/KakaoTalk are separate delivery concerns, not part of MVP.
 
+## Optional GitHub sources
+
+The journal Mac reads the authenticated user's commits from explicitly registered GitHub.com repositories on demand. Each branch is resolved to a tip SHA before pagination. Completed histories are cached atomically by repository ID, account ID, tip, date and timezone. Incomplete scans report coverage separately. No remote history is written to the Hook event store.
+
+Remote-only event IDs hash a source namespace, GitHub repository identity and SHA. Same-day matches on standard GitHub SSH/HTTPS remotes reuse the local event ID and retain its independent verification. Branch membership, PR links and commit evidence participate in the daily fingerprint. The server snapshots GitHub evidence on draft revisions so approved previews can resolve repository names even after removal. Git timestamps cannot establish device, push success or hours worked.
+
 ## Draft state
 PENDING <-> REJECTED -> APPROVED -> (future: Notion SYNCED/FAILED, Calendar SYNCED/FAILED).
 

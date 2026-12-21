@@ -250,7 +250,7 @@ export type CreateWorkLogInput = {
     workItems: Array<{
       title: string;
       details: string;
-      verificationStatus: 'REMOTE_MATCH' | 'UNCONFIRMED';
+      verificationStatus: 'REMOTE_MATCH' | 'UNCONFIRMED' | 'REMOTE_COMMIT';
       sourceEventIds: string[];
     }>;
   }>;

@@ -30,7 +30,11 @@ export const CalendarConfigSchema = z.object({
   sourceTitle: z.string().min(1),
 });
 
+export const GithubRepositorySchema = z.string().regex(/^[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+$/)
+  .refine(value => !/^\.+$/.test(value.split('/')[1]!) && value.length <= 150);
+
 export const AppConfigSchema = z.object({
+  githubRepositories: z.array(GithubRepositorySchema).optional(),
   version: z.literal(1),
   timezone: z.string().refine(isValidTimeZone, 'Invalid IANA timezone'),
   repositories: z.array(RepositoryConfigSchema),

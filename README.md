@@ -145,6 +145,28 @@ Use `pnpm run setup`, including `run`: pnpm 10 reserves `pnpm setup` for pnpm it
 
 Use `init` for guided first-time setup or the individual commands for scripting and later changes. Setup validates each Git repository and prevents duplicate registration. It respects repository-local `core.hooksPath`, refuses external/shared hook paths, and refuses to overwrite an existing `pre-push`. Removal verifies the exact installed hook hash and never deletes a modified or third-party hook. Moving this checkout or changing the Node executable requires removing and re-adding registered repositories.
 
+## Include work from other computers (unreleased, on main)
+
+Register a GitHub.com repository on the Mac that writes your journal. No checkout or Hook is needed on that Mac for remote history. Other computers only need to push their commits to GitHub.
+
+```bash
+gh auth login --hostname github.com
+pnpm run setup -- github add OWNER/REPO
+pnpm run setup -- list
+```
+
+Skip login if already authenticated. Ensure the MCP host can find `gh`. For narrower access, set a fine-grained token in the MCP process environment using the repository-specific variable printed by `github add`, or `LOCAL_DEVLOG_GITHUB_TOKEN` for all registered sources. Precedence is repository variable, shared variable, then GitHub CLI. Grant Contents read access and optionally Pull requests read access on selected repositories. Only GET requests are sent to api.github.com. Registration saves the name locally and checks access on the next activity query.
+
+Ask your client to call `get_daily_activity` for a date and report `githubCoverage` before drafting. It checks every current branch and includes commits whose GitHub author ID matches the authenticated account. Unlinked authors, unpublished work and commits unreachable after deletion or force pushes can be missed. No computer identity is inferred.
+
+- `REMOTE_COMMIT` uses the Git committer timestamp in the journal timezone. A branch lists where the commit is reachable today. PR links are optional context.
+- `LOCAL_PUSH_ATTEMPT` uses Hook time. Matching GitHub evidence is attached within the same day. A commit made yesterday and pushed today can appear on both dates for different reasons.
+- `PARTIAL` or `UNKNOWN` means coverage is incomplete. Check permissions, rate limits and network access, then retry. A query budgets 25 seconds across repositories and 150 requests per repository. Large histories may need repeated queries. PR lookup warnings alone do not invalidate commit coverage.
+
+Use `pnpm run setup -- github remove OWNER/REPO` to stop future queries. Local `github-cache/` stores filtered commit summaries by account, repository, head and day. Entries are reused for five minutes and may remain on disk until manually removed. Drafts retain their evidence. Treat private commit titles and branch names as data shared with your MCP client.
+
+For an optional read-only check, run `RUN_GITHUB_INTEGRATION=1 GITHUB_TEST_REPOSITORY=OWNER/REPO GITHUB_TEST_DATE=YYYY-MM-DD pnpm vitest run tests/github.test.ts` with real values.
+
 ## Configure Notion
 
 Create a Notion internal integration, share the Tasks and Work Logs databases with it, and copy the example:

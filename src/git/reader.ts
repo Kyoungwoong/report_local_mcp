@@ -18,10 +18,11 @@ export function sanitizeRemoteUrl(remoteUrl: string): string {
 
 export function redactCommitSubject(subject: string): string {
   return subject
+    .replace(/github_pat_[A-Za-z0-9_]+/gi, '[REDACTED]')
+    .replace(/(https?:\/\/)[^/\s@]+@/gi, '$1[REDACTED]@')
     .replace(/\b(sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{12,})\b/g, '[REDACTED]')
     .replace(/\bAKIA[0-9A-Z]{16}\b/g, '[REDACTED]')
     .replace(/\bBearer\s+\S+/gi, 'Bearer [REDACTED]')
-    .replace(/(https?:\/\/)[^/\s:@]+:[^@\s]+@/gi, '$1[REDACTED]@')
     .replace(/\b(token|password|secret|api[_-]?key)\s*[:=]\s*\S+/gi, '$1=[REDACTED]');
 }
 

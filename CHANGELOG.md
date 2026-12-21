@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- Optional GitHub.com history across branches and computers, with author filtering, source coverage, PR links and draft evidence.
+
 - Preview-first `pnpm run setup -- init` guidance for timezone and Git repository registration, followed by the read-only Setup Doctor.
 - A public [v0.6.0 setup feedback issue](https://github.com/Kyoungwoong/report_local_mcp/issues/1) for collecting sanitized onboarding problems.
 

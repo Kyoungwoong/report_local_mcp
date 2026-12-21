@@ -223,7 +223,8 @@ export class CalendarPublicationService implements CalendarPublicationPort {
     const localId = own?.localId ?? dailyCalendarLocalId(draft.workDate, draft.timezone);
     const title = `개발 일지 | ${draft.workDate}`;
     const workLines = draft.workItems.flatMap((item) => {
-      const repository = item.sourceEventIds.map((id) => eventNames.get(id)).find(Boolean) ?? item.repositoryId;
+      const repository = item.sourceEventIds.map((id) => eventNames.get(id)).find(Boolean)
+        ?? item.githubEvidence?.[0]?.repository ?? item.repositoryId;
       return [`- ${repository} · ${item.title}`, `  ${item.details || '추가 상세 내용 없음'}`];
     });
     const nextActionLines = draft.nextActions.length > 0

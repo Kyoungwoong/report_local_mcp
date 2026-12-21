@@ -342,13 +342,14 @@ export async function runDoctor(options: DoctorOptions): Promise<DoctorReport> {
   }
 
   if (config) {
-    if (config.repositories.length === 0) {
+    const count = config.repositories.length + (config.githubRepositories?.length ?? 0);
+    if (count === 0) {
       checks.push(check('repositories.registered', 'Registered repositories', 'WARN', 'No Git repositories are registered.', [
         'Run pnpm run setup -- add /absolute/path/to/repository.',
       ]));
     } else {
-      const noun = config.repositories.length === 1 ? 'repository' : 'repositories';
-      checks.push(check('repositories.registered', 'Registered repositories', 'PASS', `${config.repositories.length} ${noun} registered.`));
+      const noun = count === 1 ? 'repository' : 'repositories';
+      checks.push(check('repositories.registered', 'Registered repositories', 'PASS', `${count} ${noun} registered.`));
     }
     for (const repository of config.repositories) {
       const label = `Repository ${repository.name}`;

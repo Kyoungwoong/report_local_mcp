@@ -92,12 +92,16 @@ async function validateAndNormalizeSource(
       }
       return activityItem;
     });
+    const githubEvidence = referenced.flatMap(source => source.githubEvidence)
+      .map(({ repository, sha, committedAt, branches, pullRequests }) =>
+        ({ repository, sha, committedAt, branches, pullRequests }));
     return {
-      ...item,
+      repositoryId: item.repositoryId, title: item.title, details: item.details,
       sourceEventIds: unique(item.sourceEventIds),
-      verificationStatus: referenced.every(({ verification }) => verification.status === 'REMOTE_MATCH')
-        ? 'REMOTE_MATCH'
-        : 'UNCONFIRMED',
+      verificationStatus: referenced.some(({ verification }) =>
+        verification.status !== 'REMOTE_MATCH' && verification.status !== 'REMOTE_COMMIT')
+        ? 'UNCONFIRMED' : githubEvidence.length ? 'REMOTE_COMMIT' : 'REMOTE_MATCH',
+      ...(githubEvidence.length ? { githubEvidence } : {}),
     };
   });
 
@@ -225,6 +229,7 @@ export class DailyDraftService {
     const approvalWarnings: DailyDraft['approvalWarnings'] = activity.sourceFingerprint === existing.draft.sourceFingerprint
       ? []
       : ['SOURCE_CHANGED_AFTER_DRAFT'];
+    if (activity.githubCoverage.some(source => source.status !== 'COMPLETE')) approvalWarnings.push('GITHUB_INCOMPLETE');
 
     return this.store.update((records) => {
       const index = records.findIndex((record) => record.draftId === draftId);

@@ -203,7 +203,7 @@ export class NotionPublicationService implements NotionPublicationPort {
       const existing = repositoryMap.get(item.repositoryId);
       const repository = existing ?? {
         repositoryId: item.repositoryId,
-        name: source?.repositoryName ?? item.repositoryId,
+        name: source?.repositoryName ?? item.githubEvidence?.[0]?.repository ?? item.repositoryId,
         ...(source?.remoteUrl ? { url: source.remoteUrl } : {}),
         workItems: [],
       };

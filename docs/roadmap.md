@@ -26,3 +26,4 @@ If calendar permissions delay delivery, release Notion-first beta and label Cale
 - Milestone 5: v0.5.0 source-release documentation, clean-install validation, dependency security review, and macOS CI implemented. Live external writes remain explicit opt-in checks.
 - Milestone 6 (v0.6.0): read-only setup Doctor for toolchain, build, configuration, Hook, stdio, Notion, and Calendar diagnostics implemented.
 - Milestone 7 (unreleased): preview-first guided timezone and repository setup implemented; Notion secrets, Calendar permission, and external publication remain separate explicit steps. Public onboarding feedback collection is ongoing.
+- Milestone 8 (unreleased): opt-in GitHub.com commit collection across current branches, merged with local daily evidence. Live verification is opt-in.

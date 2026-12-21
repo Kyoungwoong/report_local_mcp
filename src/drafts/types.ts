@@ -3,9 +3,9 @@ import { isValidTimeZone } from '../config/index.js';
 import { isCalendarDate } from '../services/activity.js';
 
 export const DraftStatusSchema = z.enum(['PENDING', 'APPROVED', 'REJECTED']);
-export const WorkItemVerificationSchema = z.enum(['REMOTE_MATCH', 'UNCONFIRMED']);
+export const WorkItemVerificationSchema = z.enum(['REMOTE_MATCH', 'UNCONFIRMED', 'REMOTE_COMMIT']);
 export const ApprovalMethodSchema = z.enum(['MCP_ELICITATION', 'EXPLICIT_CONFIRMATION_FALLBACK']);
-export const ApprovalWarningSchema = z.enum(['SOURCE_CHANGED_AFTER_DRAFT']);
+export const ApprovalWarningSchema = z.enum(['SOURCE_CHANGED_AFTER_DRAFT', 'GITHUB_INCOMPLETE']);
 
 export const DraftWorkItemInputSchema = z.object({
   repositoryId: z.string().regex(/^[0-9a-f]{64}$/),
@@ -16,6 +16,10 @@ export const DraftWorkItemInputSchema = z.object({
 
 export const DraftWorkItemSchema = DraftWorkItemInputSchema.extend({
   verificationStatus: WorkItemVerificationSchema,
+  githubEvidence: z.array(z.object({
+    repository: z.string(), sha: z.string(), committedAt: z.string(), branches: z.array(z.string()),
+    pullRequests: z.array(z.string()),
+  })).optional(),
 });
 
 export const DraftContentInputSchema = z.object({

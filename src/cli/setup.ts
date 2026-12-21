@@ -3,7 +3,8 @@ import { resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { CalendarAdapter } from '../adapters/calendar.js';
-import { getDataDirectory, loadConfig, saveConfig } from '../config/index.js';
+import { githubTokenKey } from '../adapters/github.js';
+import { getDataDirectory, GithubRepositorySchema, loadConfig, saveConfig } from '../config/index.js';
 import { doctorExitCode, formatDoctorReport, runDoctor } from '../services/doctor.js';
 import { addRepository, removeRepository, updateTimezone } from '../services/repositories.js';
 import { runSetupInit } from '../services/setup-init.js';
@@ -14,6 +15,7 @@ const dataDirectory = getDataDirectory();
 
 function usage(): void {
   process.stdout.write(`Local DevLog MCP setup\n\n`);
+  process.stdout.write('  pnpm run setup -- github add|remove <owner/repo>\n');
   process.stdout.write(`  pnpm run setup -- init\n`);
   process.stdout.write(`  pnpm run setup -- add <repository> [repository...]\n`);
   process.stdout.write(`  pnpm run setup -- remove <repository> [repository...]\n`);
@@ -74,8 +76,23 @@ async function main(args: string[]): Promise<void> {
     usage();
     return;
   }
-  const command = ['init', 'add', 'remove', 'list', 'doctor', 'timezone', 'calendar'].includes(args[0] ?? '') ? args[0] : 'add';
+  const command = ['github', 'init', 'add', 'remove', 'list', 'doctor', 'timezone', 'calendar'].includes(args[0] ?? '') ? args[0] : 'add';
   const values = command === args[0] ? args.slice(1) : args;
+
+  if (command === 'github') {
+    const [action, name] = values;
+    if (values.length !== 2 || !['add', 'remove'].includes(action!) || !GithubRepositorySchema.safeParse(name).success) {
+      throw new Error('Expected github add|remove owner/repo');
+    }
+    const config = await loadConfig(dataDirectory);
+    const names = new Set(config.githubRepositories?.map(value => value.toLowerCase()));
+    if (action === 'add') names.add(name!.toLowerCase());
+    else names.delete(name!.toLowerCase());
+    await saveConfig({ ...config, githubRepositories: [...names] }, dataDirectory);
+    if (action === 'add') process.stderr.write(`Optional repository token environment variable: ${githubTokenKey(name!)}\n`);
+    process.stderr.write('GitHub sources: ' + [...names].join(', ') + '\n');
+    return;
+  }
 
   if (command === 'init') {
     if (values.length !== 0) throw new Error('init takes no arguments');
