@@ -1,6 +1,6 @@
 {
   "name": "local-devlog-mcp",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "license": "MIT",
   "packageManager": "pnpm@10.15.0",

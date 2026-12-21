@@ -2,7 +2,7 @@
 
 Local DevLog MCP is a macOS-first, single-user MCP server that turns Git push attempts from multiple repositories into one reviewable daily development log. The MCP client supplies the AI; this project does not call an external LLM API or run a background daemon.
 
-**Current release: v0.6.0.** The implemented workflow is Git collection → AI-proposed Daily Draft → explicit approval → one Notion Work Log and one Apple Calendar all-day event per work date and timezone.
+**Current release: v0.7.0.** The implemented workflow is Git collection → AI-proposed Daily Draft → explicit approval → one Notion Work Log and one Apple Calendar all-day event per work date and timezone.
 
 ## How it works
 
@@ -71,7 +71,7 @@ Doctor checks the supported macOS, Node.js, pnpm, Git, Xcode tools, built server
 
 ## Guided local setup
 
-The development branch after v0.6.0 includes a preview-first setup assistant:
+Run the guided setup assistant to preview local changes before applying them:
 
 ```bash
 pnpm run setup -- init
@@ -125,7 +125,7 @@ For a source checkout in Claude Desktop, edit `~/Library/Application Support/Cla
 }
 ```
 
-Fully quit and reopen Claude Desktop, then inspect Local MCP servers/Connectors and call `ping`. Anthropic recommends packaged desktop extensions for one-click distribution; v0.6.0 is a clone-and-build source release, not an `.mcpb` package.
+Fully quit and reopen Claude Desktop, then inspect Local MCP servers/Connectors and call `ping`. Anthropic recommends packaged desktop extensions for one-click distribution; v0.7.0 is a clone-and-build source release, not an `.mcpb` package.
 
 MCP Apps and native form Elicitation depend on host support. Every Tool still returns structured JSON and text fallback when the UI is unavailable.
 
@@ -145,7 +145,7 @@ Use `pnpm run setup`, including `run`: pnpm 10 reserves `pnpm setup` for pnpm it
 
 Use `init` for guided first-time setup or the individual commands for scripting and later changes. Setup validates each Git repository and prevents duplicate registration. It respects repository-local `core.hooksPath`, refuses external/shared hook paths, and refuses to overwrite an existing `pre-push`. Removal verifies the exact installed hook hash and never deletes a modified or third-party hook. Moving this checkout or changing the Node executable requires removing and re-adding registered repositories.
 
-## Include work from other computers (unreleased, on main)
+## Include work from other computers
 
 Register a GitHub.com repository on the Mac that writes your journal. No checkout or Hook is needed on that Mac for remote history. Other computers only need to push their commits to GitHub.
 
@@ -233,7 +233,7 @@ The bridge is built from source and ad-hoc signed. Its Info.plist contains `NSCa
 4. Explicitly approve one `draftId` and `version` through `approve_daily_draft`.
 5. Preview and separately authorize either external target.
 
-Approved drafts are immutable. New Git activity after approval produces `sourceChangedAfterApproval`; v0.6.0 does not automatically amend already published records.
+Approved drafts are immutable. New Git activity after approval produces `sourceChangedAfterApproval`; v0.7.0 does not automatically amend already published records.
 
 ### Publish to Notion
 
@@ -302,7 +302,7 @@ pnpm test:calendar:integration
 - **Why did setup reject my hook?** Automatic chaining could change stdin and exit behavior, so existing hooks are protected.
 - **Why is the MCP command silent?** A stdio server waits for a client; silence is expected.
 - **Why did Calendar permission appear again?** The locally ad-hoc signed bridge changed after rebuilding.
-- **Can the project update an already published day?** Not in v0.6.0; use a future explicit amendment workflow.
+- **Can the project update an already published day?** Not in v0.7.0; use a future explicit amendment workflow.
 - **Where are detailed fixes?** See [Troubleshooting](docs/troubleshooting.md).
 
 ## Project status and license

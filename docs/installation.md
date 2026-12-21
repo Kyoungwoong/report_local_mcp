@@ -38,7 +38,7 @@ The command exits with status 1 only when a required component is broken. Option
 
 ## Run guided local setup
 
-On the development branch after v0.6.0, run:
+After building, run:
 
 ```bash
 pnpm run setup -- init

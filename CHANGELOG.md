@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here.
 
-## [Unreleased]
+## [0.7.0] - 2026-12-21
 
 ### Added
 
@@ -10,6 +10,10 @@ All notable changes to this project are documented here.
 
 - Preview-first `pnpm run setup -- init` guidance for timezone and Git repository registration, followed by the read-only Setup Doctor.
 - A public [v0.6.0 setup feedback issue](https://github.com/Kyoungwoong/report_local_mcp/issues/1) for collecting sanitized onboarding problems.
+
+### Security
+
+- Updated Vite to 7.3.8 and cross-spawn to 7.1.1.
 
 ## [0.6.0] - 2026-12-03
 
