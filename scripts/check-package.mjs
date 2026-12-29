@@ -13,7 +13,9 @@ const mac = process.platform === 'darwin';
 const work = mkdtempSync(join(tmpdir(), 'local-devlog-package-'));
 const prefix = join(work, 'prefix');
 const data = join(work, 'data');
-const env = { ...process.env, LOCAL_DEVLOG_DATA_DIR: data, npm_config_cache: join(work, 'cache') };
+// A developer's own Notion settings must not reach the installed command.
+const inherited = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('NOTION_')));
+const env = { ...inherited, LOCAL_DEVLOG_DATA_DIR: data, npm_config_cache: join(work, 'cache') };
 const windows = process.platform === 'win32';
 // npm is a .cmd file on Windows, which needs a shell. Every argument here is a fixed string or a temporary path.
 const npm = (...args) => execFileSync('npm', args, { cwd: root, env, encoding: 'utf8', shell: windows, stdio: ['ignore', 'pipe', 'inherit'] });

@@ -1,4 +1,4 @@
-import { basename, dirname, join, resolve, sep } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const PACKAGE_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -47,10 +47,12 @@ export function installCommands(packageRoot = PACKAGE_ROOT): InstallCommands {
     };
 }
 
-/** Hooks store absolute paths. npx caches and pnpm's versioned directories can disappear without notice. */
+/**
+ * Hooks store absolute paths, so only a path that survives updates may be registered: a source checkout, or a
+ * global npm install, which is <prefix>/lib/node_modules on macOS. npx, pnpm and project-local installs are not.
+ */
 export function assertStableInstall(packageRoot = PACKAGE_ROOT): void {
-  const segments = packageRoot.split(sep);
-  if (segments.includes('_npx') || segments.includes('.pnpm')) {
-    throw new Error('Git hooks need a path that stays in place, which npx and pnpm installs do not have. Run npm install -g local-devlog-mcp, then local-devlog-mcp setup.');
+  if (isInstalledPackage(packageRoot) && basename(dirname(dirname(packageRoot))) !== 'lib') {
+    throw new Error('Git hooks need a path that stays in place, which only a global npm install has. Run npm install -g local-devlog-mcp, then local-devlog-mcp setup.');
   }
 }
