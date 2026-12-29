@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here.
 
+## [0.9.0] - Unreleased
+
+### Added
+
+- Packaging for npm with a `local-devlog-mcp` command: it starts the MCP server, and `local-devlog-mcp setup` runs the setup commands without pnpm.
+- `setup calendar build` builds the optional Calendar bridge, and `setup notion` validates the Notion connection.
+
+### Changed
+
+- An installed package reads the Notion `.env` and keeps the Calendar bridge in the local data directory, so package updates do not delete them. A source checkout is unchanged.
+- Doctor checks pnpm only in a source checkout.
+- Repository registration is allowed only from a source checkout or a global npm install. The directories of npx and pnpm installs can disappear, and hooks would stop working.
+
 ## [0.8.1] - 2026-12-21
 
 - Weekly reviews can use pending drafts and Git evidence when approved days are missing. Source warnings and separate weekly approval remain visible.

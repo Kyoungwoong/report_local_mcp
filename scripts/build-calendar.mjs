@@ -9,7 +9,7 @@ if (process.platform !== 'darwin') {
   process.exit(0);
 }
 
-const bundle = resolve(root, 'dist/native/LocalDevLogCalendarBridge.app');
+const bundle = resolve(process.argv[2] ?? resolve(root, 'dist/native/LocalDevLogCalendarBridge.app'));
 const contents = resolve(bundle, 'Contents');
 const executableDirectory = resolve(contents, 'MacOS');
 const executable = resolve(executableDirectory, 'LocalDevLogCalendarBridge');

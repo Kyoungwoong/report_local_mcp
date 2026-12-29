@@ -1,13 +1,40 @@
 {
   "name": "local-devlog-mcp",
-  "version": "0.8.1",
-  "private": true,
+  "version": "0.9.0",
+  "description": "Turn Git pushes into a reviewed daily development log for Notion and Apple Calendar (macOS MCP server)",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "devlog",
+    "git",
+    "notion",
+    "apple-calendar",
+    "macos"
+  ],
+  "homepage": "https://github.com/Kyoungwoong/report_local_mcp#readme",
+  "bugs": "https://github.com/Kyoungwoong/report_local_mcp/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kyoungwoong/report_local_mcp.git"
+  },
   "license": "MIT",
   "packageManager": "pnpm@10.15.0",
   "type": "module",
   "engines": {
     "node": ">=20.19"
   },
+  "os": [
+    "darwin"
+  ],
+  "bin": {
+    "local-devlog-mcp": "dist/cli/main.js"
+  },
+  "files": [
+    "dist",
+    "!dist/native",
+    "native/calendar-bridge",
+    "scripts/build-calendar.mjs"
+  ],
   "scripts": {
     "build": "pnpm build:server && pnpm build:calendar && pnpm build:app",
     "build:server": "tsc -p tsconfig.json",
@@ -17,11 +44,13 @@
     "test": "vitest run",
     "dev": "tsx src/index.ts",
     "start": "node dist/index.js",
-    "setup": "tsx src/cli/setup.ts",
+    "setup": "tsx src/cli/main.ts setup",
     "notion:validate": "tsx src/cli/validate-notion.ts",
     "test:calendar:integration": "RUN_CALENDAR_INTEGRATION=1 vitest run tests/calendar-integration.test.ts",
     "test:calendar:write": "RUN_CALENDAR_INTEGRATION=1 RUN_CALENDAR_WRITE_INTEGRATION=1 vitest run tests/calendar-integration.test.ts",
-    "test:notion:integration": "RUN_NOTION_INTEGRATION=1 vitest run tests/notion-integration.test.ts"
+    "test:notion:integration": "RUN_NOTION_INTEGRATION=1 vitest run tests/notion-integration.test.ts",
+    "test:package": "node scripts/check-package.mjs",
+    "prepublishOnly": "node scripts/clean-dist.mjs && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.app.json && tsc -p tsconfig.json && vite build"
   },
   "dependencies": {
     "@modelcontextprotocol/ext-apps": "^1.7.5",

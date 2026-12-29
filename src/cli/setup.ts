@@ -1,36 +1,44 @@
 import { access } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { fileURLToPath } from 'node:url';
 import { CalendarAdapter } from '../adapters/calendar.js';
 import { githubTokenKey } from '../adapters/github.js';
 import { getDataDirectory, GithubRepositorySchema, loadConfig, saveConfig } from '../config/index.js';
+import { assertStableInstall, calendarBinaryPath, installCommands, PACKAGE_ROOT as packageRoot } from '../install.js';
+import { buildCalendarBridge } from '../services/calendar-build.js';
 import { doctorExitCode, formatDoctorReport, runDoctor } from '../services/doctor.js';
 import { addRepository, removeRepository, updateTimezone } from '../services/repositories.js';
 import { runSetupInit } from '../services/setup-init.js';
 
-const packageRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const commands = installCommands();
 const runnerPath = resolve(packageRoot, 'dist/git/hook-runner.js');
 const dataDirectory = getDataDirectory();
 
 function usage(): void {
   process.stdout.write(`Local DevLog MCP setup\n\n`);
-  process.stdout.write('  pnpm run setup -- github add|remove <owner/repo>\n');
-  process.stdout.write(`  pnpm run setup -- init\n`);
-  process.stdout.write(`  pnpm run setup -- add <repository> [repository...]\n`);
-  process.stdout.write(`  pnpm run setup -- remove <repository> [repository...]\n`);
-  process.stdout.write(`  pnpm run setup -- list\n`);
-  process.stdout.write(`  pnpm run setup -- doctor\n`);
-  process.stdout.write(`  pnpm run setup -- timezone <IANA timezone>\n`);
-  process.stdout.write(`  pnpm run setup -- calendar list\n`);
-  process.stdout.write(`  pnpm run setup -- calendar set <calendar-identifier>\n`);
-  process.stdout.write(`  pnpm run setup -- calendar clear\n`);
+  process.stdout.write(`  ${commands.setup} github add|remove <owner/repo>\n`);
+  process.stdout.write(`  ${commands.setup} init\n`);
+  process.stdout.write(`  ${commands.setup} add <repository> [repository...]\n`);
+  process.stdout.write(`  ${commands.setup} remove <repository> [repository...]\n`);
+  process.stdout.write(`  ${commands.setup} list\n`);
+  process.stdout.write(`  ${commands.setup} doctor\n`);
+  process.stdout.write(`  ${commands.setup} timezone <IANA timezone>\n`);
+  process.stdout.write(`  ${commands.setup} notion\n`);
+  process.stdout.write(`  ${commands.setup} calendar build\n`);
+  process.stdout.write(`  ${commands.setup} calendar list\n`);
+  process.stdout.write(`  ${commands.setup} calendar set <calendar-identifier>\n`);
+  process.stdout.write(`  ${commands.setup} calendar clear\n`);
 }
 
 async function configureCalendar(args: string[]): Promise<void> {
   const action = args[0];
-  if (!['list', 'set', 'clear'].includes(action ?? '')) {
-    throw new Error('calendar requires list, set <calendar-identifier>, or clear');
+  if (!['build', 'list', 'set', 'clear'].includes(action ?? '')) {
+    throw new Error('calendar requires build, list, set <calendar-identifier>, or clear');
+  }
+  if (action === 'build') {
+    if (args.length !== 1) throw new Error('calendar build takes no arguments');
+    process.stderr.write(`Calendar bridge built at ${await buildCalendarBridge(dataDirectory)}.\n`);
+    return;
   }
   const config = await loadConfig(dataDirectory);
   if (action === 'clear') {
@@ -39,6 +47,11 @@ async function configureCalendar(args: string[]): Promise<void> {
     await saveConfig(next, dataDirectory);
     process.stderr.write('Calendar selection cleared. Existing events were not changed.\n');
     return;
+  }
+  if (process.platform === 'darwin') {
+    await access(calendarBinaryPath(dataDirectory)).catch(() => {
+      throw new Error(`The Calendar bridge is not built. Run ${commands.buildCalendar} first.`);
+    });
   }
   const adapter = new CalendarAdapter(dataDirectory);
   const validation = await adapter.validateConnection(true);
@@ -76,7 +89,7 @@ async function main(args: string[]): Promise<void> {
     usage();
     return;
   }
-  const command = ['github', 'init', 'add', 'remove', 'list', 'doctor', 'timezone', 'calendar'].includes(args[0] ?? '') ? args[0] : 'add';
+  const command = ['github', 'init', 'add', 'remove', 'list', 'doctor', 'timezone', 'notion', 'calendar'].includes(args[0] ?? '') ? args[0] : 'add';
   const values = command === args[0] ? args.slice(1) : args;
 
   if (command === 'github') {
@@ -94,8 +107,15 @@ async function main(args: string[]): Promise<void> {
     return;
   }
 
+  if (command === 'notion') {
+    if (values.length !== 0) throw new Error('notion takes no arguments');
+    await import('./validate-notion.js');
+    return;
+  }
+
   if (command === 'init') {
     if (values.length !== 0) throw new Error('init takes no arguments');
+    assertStableInstall();
     const readline = createInterface({ input: process.stdin, output: process.stdout });
     try {
       const result = await runSetupInit({
@@ -141,8 +161,9 @@ async function main(args: string[]): Promise<void> {
   if (values.length === 0) throw new Error(`${command} requires at least one repository path`);
 
   if (command === 'add') {
+    assertStableInstall();
     await access(runnerPath).catch(() => {
-      throw new Error(`Built hook runner not found at ${runnerPath}. Run pnpm build first.`);
+      throw new Error(`Built hook runner not found at ${runnerPath}. Run ${commands.build} first.`);
     });
     for (const repositoryPath of values) {
       const result = await addRepository(repositoryPath, {
@@ -161,8 +182,12 @@ async function main(args: string[]): Promise<void> {
   }
 }
 
-main(process.argv.slice(2)).catch((error: unknown) => {
-  const message = error instanceof Error ? error.message : 'Unknown setup error';
-  process.stderr.write(`local-devlog-mcp setup: ${message}\n`);
-  process.exitCode = 1;
-});
+export async function runSetup(args: string[]): Promise<void> {
+  try {
+    await main(args);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown setup error';
+    process.stderr.write(`local-devlog-mcp setup: ${message}\n`);
+    process.exitCode = 1;
+  }
+}

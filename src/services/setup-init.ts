@@ -6,6 +6,7 @@ import {
   runDoctor,
   type DoctorReport,
 } from './doctor.js';
+import { installCommands, notionEnvFilePath } from '../install.js';
 import {
   addRepository,
   inspectRepository,
@@ -40,6 +41,7 @@ function confirmed(value: string): boolean {
 }
 
 export async function runSetupInit(options: SetupInitOptions): Promise<SetupInitResult> {
+  const commands = installCommands(options.packageRoot);
   const config = await loadConfig(options.dataDirectory);
   options.io.write('Local DevLog guided setup\n\n');
   options.io.write('This flow changes only local configuration and managed Git pre-push hooks.\n');
@@ -65,7 +67,7 @@ export async function runSetupInit(options: SetupInitOptions): Promise<SetupInit
 
   if (selected.length > 0) {
     await access(options.runnerPath).catch(() => {
-      throw new Error(`Built hook runner not found at ${options.runnerPath}. Run pnpm build first.`);
+      throw new Error(`Built hook runner not found at ${options.runnerPath}. Run ${commands.build} first.`);
     });
   }
 
@@ -109,8 +111,8 @@ export async function runSetupInit(options: SetupInitOptions): Promise<SetupInit
   });
   options.io.write(formatDoctorReport(report));
   options.io.write('\nOptional integrations remain manual:\n');
-  options.io.write('- Notion: configure .env, then run pnpm notion:validate\n');
-  options.io.write('- Calendar: run pnpm run setup -- calendar list, then calendar set <identifier>\n');
+  options.io.write(`- Notion: configure ${notionEnvFilePath(options.dataDirectory, options.packageRoot)}, then run ${commands.validateNotion}\n`);
+  options.io.write(`- Calendar: run ${commands.setup} calendar list, then calendar set <identifier>\n`);
 
   return {
     status: 'APPLIED',

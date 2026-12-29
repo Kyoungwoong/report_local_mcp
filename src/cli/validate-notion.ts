@@ -1,5 +1,5 @@
 import { NotionAdapter, NotionAdapterError } from '../adapters/notion.js';
-import { loadNotionEnvironment } from '../config/notion.js';
+import { getDefaultNotionEnvFilePath, loadNotionEnvironment } from '../config/notion.js';
 
 try {
   const environment = await loadNotionEnvironment();
@@ -11,6 +11,7 @@ try {
     ok: false,
     code: error instanceof NotionAdapterError ? error.code : 'NOTION_CONFIG_ERROR',
     message: error instanceof Error ? error.message : 'Notion validation failed',
+    envFile: getDefaultNotionEnvFilePath(),
   };
   process.stderr.write(`${JSON.stringify(payload, null, 2)}\n`);
   process.exitCode = 1;

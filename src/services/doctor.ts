@@ -10,6 +10,7 @@ import { NotionAdapter, NotionAdapterError } from '../adapters/notion.js';
 import { loadConfig, type AppConfig } from '../config/index.js';
 import { getDefaultNotionEnvFilePath, loadNotionEnvironment } from '../config/notion.js';
 import { hashHook } from '../git/hooks.js';
+import { calendarBinaryPath, calendarBundlePath, installCommands, isInstalledPackage } from '../install.js';
 import { inspectRepository, type RepositoryDetails } from './repositories.js';
 
 export type DoctorStatus = 'PASS' | 'WARN' | 'FAIL' | 'SKIP';
@@ -119,6 +120,7 @@ async function notionConfigured(environment: NodeJS.ProcessEnv, envFilePath: str
 }
 
 async function probeNotion(): Promise<IntegrationProbe> {
+  const commands = installCommands();
   const envFilePath = getDefaultNotionEnvFilePath();
   if (!await notionConfigured(process.env, envFilePath)) {
     return { configured: false, valid: false, message: 'Notion is not configured (optional).' };
@@ -132,7 +134,7 @@ async function probeNotion(): Promise<IntegrationProbe> {
         configured: true,
         valid: false,
         message: `Notion authenticated, but ${mismatchCount} schema mismatch(es) were found.`,
-        actions: ['Compare the Tasks and Work Logs properties with README.md, then run pnpm notion:validate.'],
+        actions: [`Compare the Tasks and Work Logs properties with README.md, then run ${commands.validateNotion}.`],
       };
     }
     return {
@@ -146,12 +148,13 @@ async function probeNotion(): Promise<IntegrationProbe> {
       configured: true,
       valid: false,
       message: `Notion validation failed (${code}).`,
-      actions: ['Review .env names and database sharing, then run pnpm notion:validate.'],
+      actions: [`Review the names in ${envFilePath} and database sharing, then run ${commands.validateNotion}.`],
     };
   }
 }
 
 async function probeCalendar(dataDirectory: string, requestPermission: false): Promise<IntegrationProbe> {
+  const commands = installCommands();
   try {
     const validation = await new CalendarAdapter(dataDirectory).validateConnection(requestPermission);
     if (!validation.configurationPresent) {
@@ -166,7 +169,7 @@ async function probeCalendar(dataDirectory: string, requestPermission: false): P
         configured: true,
         valid: false,
         message: `Apple Calendar is not ready (permission: ${validation.authorizationStatus}).`,
-        actions: ['Run pnpm run setup -- calendar list, then select a writable Calendar.'],
+        actions: [`Run ${commands.setup} calendar list, then select a writable Calendar.`],
       };
     }
     return {
@@ -180,7 +183,7 @@ async function probeCalendar(dataDirectory: string, requestPermission: false): P
       configured: true,
       valid: false,
       message: `Apple Calendar validation failed (${code}).`,
-      actions: ['Run pnpm build, then pnpm run setup -- calendar list.'],
+      actions: [`Run ${commands.buildCalendar}, then ${commands.setup} calendar list.`],
     };
   }
 }
@@ -234,6 +237,27 @@ function summarize(checks: DoctorCheck[]): DoctorSummary {
   return summary;
 }
 
+async function checkPnpm(deps: DoctorDependencies): Promise<DoctorCheck> {
+  const pnpmResult = await deps.runCommand('pnpm', ['--version']);
+  const pnpmVersion = pnpmResult.stdout.trim();
+  if (pnpmResult.exitCode !== 0 || !versionParts(pnpmVersion)) {
+    return check('system.pnpm', 'pnpm', 'FAIL', 'pnpm is unavailable.', [
+      'Run corepack enable and corepack prepare pnpm@10.15.0 --activate.',
+    ]);
+  }
+  if (!versionAtLeast(pnpmVersion, '10.15.0')) {
+    return check('system.pnpm', 'pnpm', 'FAIL', `pnpm ${pnpmVersion} is older than 10.15.0.`, [
+      'Run corepack prepare pnpm@10.15.0 --activate.',
+    ]);
+  }
+  if (pnpmVersion !== '10.15.0') {
+    return check('system.pnpm', 'pnpm', 'WARN', `pnpm ${pnpmVersion} is active; this release pins 10.15.0.`, [
+      'For reproducible installs, run corepack prepare pnpm@10.15.0 --activate.',
+    ]);
+  }
+  return check('system.pnpm', 'pnpm', 'PASS', `${pnpmVersion}.`);
+}
+
 export async function runDoctor(options: DoctorOptions): Promise<DoctorReport> {
   const deps = { ...defaultDependencies(), ...options.dependencies };
   const checks: DoctorCheck[] = [];
@@ -241,8 +265,10 @@ export async function runDoctor(options: DoctorOptions): Promise<DoctorReport> {
   const dataDirectory = resolve(options.dataDirectory);
   const serverPath = join(packageRoot, 'dist', 'index.js');
   const hookRunnerPath = join(packageRoot, 'dist', 'git', 'hook-runner.js');
-  const calendarBundle = join(packageRoot, 'dist', 'native', 'LocalDevLogCalendarBridge.app');
-  const calendarBinary = join(calendarBundle, 'Contents', 'MacOS', 'LocalDevLogCalendarBridge');
+  const calendarBundle = calendarBundlePath(dataDirectory, packageRoot);
+  const calendarBinary = calendarBinaryPath(dataDirectory, packageRoot);
+  const packaged = isInstalledPackage(packageRoot);
+  const commands = installCommands(packageRoot);
 
   if (deps.platform !== 'darwin') {
     checks.push(check('system.platform', 'Operating system', 'FAIL', 'Local DevLog supports macOS 14 or newer.', [
@@ -264,23 +290,7 @@ export async function runDoctor(options: DoctorOptions): Promise<DoctorReport> {
       'Install Node.js 20.19 or newer.',
     ]));
 
-  const pnpmResult = await deps.runCommand('pnpm', ['--version']);
-  const pnpmVersion = pnpmResult.stdout.trim();
-  if (pnpmResult.exitCode !== 0 || !versionParts(pnpmVersion)) {
-    checks.push(check('system.pnpm', 'pnpm', 'FAIL', 'pnpm is unavailable.', [
-      'Run corepack enable and corepack prepare pnpm@10.15.0 --activate.',
-    ]));
-  } else if (!versionAtLeast(pnpmVersion, '10.15.0')) {
-    checks.push(check('system.pnpm', 'pnpm', 'FAIL', `pnpm ${pnpmVersion} is older than 10.15.0.`, [
-      'Run corepack prepare pnpm@10.15.0 --activate.',
-    ]));
-  } else if (pnpmVersion !== '10.15.0') {
-    checks.push(check('system.pnpm', 'pnpm', 'WARN', `pnpm ${pnpmVersion} is active; this release pins 10.15.0.`, [
-      'For reproducible installs, run corepack prepare pnpm@10.15.0 --activate.',
-    ]));
-  } else {
-    checks.push(check('system.pnpm', 'pnpm', 'PASS', `${pnpmVersion}.`));
-  }
+  if (!packaged) checks.push(await checkPnpm(deps));
 
   const gitResult = await deps.runCommand('git', ['--version']);
   checks.push(gitResult.exitCode === 0
@@ -299,23 +309,23 @@ export async function runDoctor(options: DoctorOptions): Promise<DoctorReport> {
   const serverBuilt = await deps.canAccess(serverPath, constants.R_OK);
   checks.push(serverBuilt
     ? check('build.server', 'MCP server build', 'PASS', 'dist/index.js is readable.')
-    : check('build.server', 'MCP server build', 'FAIL', 'dist/index.js is missing or unreadable.', ['Run pnpm build.']));
+    : check('build.server', 'MCP server build', 'FAIL', 'dist/index.js is missing or unreadable.', [`Run ${commands.build}.`]));
 
   const hookRunnerBuilt = await deps.canAccess(hookRunnerPath, constants.R_OK);
   checks.push(hookRunnerBuilt
     ? check('build.hook-runner', 'Git Hook Runner build', 'PASS', 'The built Hook Runner is readable.')
-    : check('build.hook-runner', 'Git Hook Runner build', 'FAIL', 'The built Hook Runner is missing or unreadable.', ['Run pnpm build.']));
+    : check('build.hook-runner', 'Git Hook Runner build', 'FAIL', 'The built Hook Runner is missing or unreadable.', [`Run ${commands.build}.`]));
 
   const calendarBuilt = await deps.canAccess(calendarBinary, constants.R_OK | constants.X_OK);
   if (!calendarBuilt) {
     checks.push(check('build.calendar', 'Calendar Bridge build', 'WARN', 'The optional Calendar Bridge is missing or not executable.', [
-      'Run pnpm build on macOS with Xcode Command Line Tools installed.',
+      `Run ${commands.buildCalendar} on macOS with Xcode Command Line Tools installed.`,
     ]));
   } else {
     const codesign = await deps.runCommand('/usr/bin/codesign', ['--verify', '--deep', '--strict', calendarBundle]);
     checks.push(codesign.exitCode === 0
       ? check('build.calendar', 'Calendar Bridge build', 'PASS', 'The Calendar Bridge is executable and its signature verifies.')
-      : check('build.calendar', 'Calendar Bridge build', 'WARN', 'The Calendar Bridge signature did not verify.', ['Run pnpm build.']));
+      : check('build.calendar', 'Calendar Bridge build', 'WARN', 'The Calendar Bridge signature did not verify.', [`Run ${commands.buildCalendar}.`]));
   }
 
   const dataDirectoryPresent = await deps.canAccess(dataDirectory, constants.R_OK | constants.W_OK);
@@ -333,7 +343,7 @@ export async function runDoctor(options: DoctorOptions): Promise<DoctorReport> {
     checks.push(configPresent
       ? check('config.schema', 'Configuration', 'PASS', `Configuration is valid; timezone is ${config.timezone}.`)
       : check('config.schema', 'Configuration', 'WARN', `No persisted config.json; defaults use ${config.timezone}.`, [
-        'Run pnpm run setup -- timezone <IANA timezone> or register a repository.',
+        `Run ${commands.setup} timezone <IANA timezone> or register a repository.`,
       ]));
   } catch {
     checks.push(check('config.schema', 'Configuration', 'FAIL', 'config.json is invalid or unreadable.', [
@@ -345,7 +355,7 @@ export async function runDoctor(options: DoctorOptions): Promise<DoctorReport> {
     const count = config.repositories.length + (config.githubRepositories?.length ?? 0);
     if (count === 0) {
       checks.push(check('repositories.registered', 'Registered repositories', 'WARN', 'No Git repositories are registered.', [
-        'Run pnpm run setup -- add /absolute/path/to/repository.',
+        `Run ${commands.setup} add /absolute/path/to/repository.`,
       ]));
     } else {
       const noun = count === 1 ? 'repository' : 'repositories';
@@ -388,7 +398,7 @@ export async function runDoctor(options: DoctorOptions): Promise<DoctorReport> {
       checks.push(check('mcp.ping', 'MCP stdio connection', 'PASS', 'The built server responded with pong.'));
     } catch {
       checks.push(check('mcp.ping', 'MCP stdio connection', 'FAIL', 'The built server did not respond correctly to ping.', [
-        'Run pnpm build, then retry Doctor and inspect MCP client diagnostics.',
+        `Run ${commands.build}, then retry Doctor and inspect MCP client diagnostics.`,
       ]));
     }
   } else {

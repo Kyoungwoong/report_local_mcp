@@ -93,6 +93,38 @@ describe('setup Doctor', () => {
     expect(doctorExitCode(report)).toBe(0);
   });
 
+  it('does not require pnpm for an installed package and gives package commands', async () => {
+    const installedRoot = join('/opt', 'node_modules', 'local-devlog-mcp');
+    const accessible = new Set([
+      join(installedRoot, 'dist/index.js'),
+      join(installedRoot, 'dist/git/hook-runner.js'),
+      dataDirectory,
+      join(dataDirectory, 'config.json'),
+    ]);
+    const healthy = healthyDependencies();
+    const report = await runDoctor({
+      packageRoot: installedRoot,
+      dataDirectory,
+      dependencies: {
+        ...healthy,
+        canAccess: async (path) => accessible.has(path),
+        runCommand: async (command, args) => {
+          if (command === 'pnpm') throw new Error('pnpm must not run');
+          return healthy.runCommand!(command, args);
+        },
+        loadConfig: async () => ({ version: 1, timezone: 'Asia/Seoul', repositories: [] }),
+      },
+    });
+
+    expect(report.ok).toBe(true);
+    expect(report.checks.map(({ id }) => id)).not.toContain('system.pnpm');
+    expect(report.checks.find(({ id }) => id === 'build.calendar')).toMatchObject({
+      status: 'WARN',
+      actions: ['Run local-devlog-mcp setup calendar build on macOS with Xcode Command Line Tools installed.'],
+    });
+    expect(formatDoctorReport(report)).not.toContain('pnpm');
+  });
+
   it('fails unsupported core versions and missing build artifacts without attempting MCP ping', async () => {
     const pingMcp = vi.fn(async () => undefined);
     const report = await runDoctor({

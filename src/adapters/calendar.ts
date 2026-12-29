@@ -1,8 +1,7 @@
 import { spawn } from 'node:child_process';
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { loadConfig } from '../config/index.js';
+import { calendarBinaryPath } from '../install.js';
 
 export type CalendarAdapterErrorCode =
   | 'UNSUPPORTED_PLATFORM'
@@ -75,12 +74,7 @@ export type CalendarEventLookup = z.infer<typeof LookupResultSchema>;
 type BridgeRequest = Record<string, unknown> & { action: string };
 export type CalendarBridgeRunner = (request: BridgeRequest) => Promise<unknown>;
 
-function defaultBridgePath(): string {
-  const packageRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)));
-  return resolve(packageRoot, 'dist/native/LocalDevLogCalendarBridge.app/Contents/MacOS/LocalDevLogCalendarBridge');
-}
-
-function processRunner(binaryPath = defaultBridgePath()): CalendarBridgeRunner {
+function processRunner(binaryPath: string): CalendarBridgeRunner {
   return (request) => new Promise((resolvePromise, reject) => {
     if (process.platform !== 'darwin') {
       reject(new CalendarAdapterError('UNSUPPORTED_PLATFORM', 'Apple Calendar integration requires macOS'));
@@ -141,7 +135,7 @@ export interface CalendarPort {
 export class CalendarAdapter implements CalendarPort {
   constructor(
     private readonly dataDirectory: string,
-    private readonly runBridge: CalendarBridgeRunner = processRunner(),
+    private readonly runBridge: CalendarBridgeRunner = processRunner(calendarBinaryPath(dataDirectory)),
   ) {}
 
   private async request<T>(request: BridgeRequest, schema: z.ZodType<T>): Promise<T> {

@@ -8,6 +8,7 @@
 - One TypeScript package; small Swift EventKit helper for macOS Calendar.
 - Store versioned JSON state under `~/Library/Application Support/local-devlog-mcp`, never inside tracked repositories.
 - Per-repository hooks are fail-open. Existing or externally shared hooks paths are refused rather than overwritten or guessed at.
+- A package installed by npm keeps the Notion `.env` and the Calendar bridge in that same directory; a source checkout keeps them in the checkout ([ADR-0005](decisions/0005-npm-package.md)).
 - Event writes use deterministic IDs, a writer lock, and atomic file replacement.
 - External writes require persisted approval and per-target idempotency records.
 - Future Slack/KakaoTalk are separate delivery concerns, not part of MVP.
