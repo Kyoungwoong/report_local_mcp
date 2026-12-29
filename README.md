@@ -44,11 +44,47 @@ codex mcp add local-devlog -- local-devlog-mcp
 
 For Claude Desktop, see [Connect from Claude](docs/usage.md#connect-from-claude).
 
-Then ask your agent something like:
+## Example
 
-- "Write today's work log from my Git activity."
-- "Approve this draft and publish it to Notion."
-- "Write a review of this week."
+Say you pushed to two repositories today, `shop-api` and `shop-web`.
+
+**1. Ask for a draft**
+
+> Write today's work log from my Git pushes. Group it by repository, and add what I should do next.
+
+**2. Change what you want, then approve it**
+
+> Leave out the test commit, and approve the draft.
+
+**3. Publish it**
+
+> Publish it to Notion and Apple Calendar.
+
+The agent shows a preview and asks you to confirm before it publishes. The calendar gets one all-day event. Here is part of it. The server writes the headings in Korean; the rest is in the language of your draft.
+
+```text
+개발 일지 | 2026-12-29
+
+하루 작업 요약
+Made payments retry after a timeout, and added the order status to the order page.
+
+Repository별 작업 내용
+- shop-api · Retry payment timeouts
+  Retries a timed-out payment request.
+- shop-web · Show order status
+  The order page now shows the current status.
+
+다음 작업 목록
+- Add the order status to the order list
+```
+
+More prompts to try:
+
+| Goal | Prompt |
+|---|---|
+| Check your pushes | "What did I push yesterday, and is it on the remote now?" |
+| Weekly review | "Write a review of this week, and mark the days that have no approved log." |
+| Other computers | "Include the commits I pushed to GitHub from my other computer." ([setup](docs/usage.md#include-work-from-other-computers)) |
 
 ## Notion (optional)
 
