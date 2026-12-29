@@ -1,0 +1,2 @@
+# The first line is a shebang, which breaks on macOS with CRLF.
+src/cli/main.ts text eol=lf

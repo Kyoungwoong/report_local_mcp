@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { notionEnvFilePath } from '../install.js';
+import { getDataDirectory } from './index.js';
 
 const NotionEnvironmentSchema = z.object({
   NOTION_TOKEN: z.string().min(1),
@@ -24,7 +25,7 @@ export type NotionEnvironment = {
 };
 
 export function getDefaultNotionEnvFilePath(): string {
-  return fileURLToPath(new URL('../../.env', import.meta.url));
+  return notionEnvFilePath(getDataDirectory());
 }
 
 function parseEnvFile(contents: string): Record<string, string> {
