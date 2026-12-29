@@ -30,7 +30,7 @@ try {
     'native/calendar-bridge/main.swift', 'native/calendar-bridge/Info.plist', 'scripts/build-calendar.mjs', 'LICENSE', 'README.md',
   ]) assert(files.includes(required), `${required} is missing from the package`);
   for (const path of files) {
-    assert(/^(dist|native\/calendar-bridge)\/|^(scripts\/build-calendar\.mjs|LICENSE|README\.md|package\.json)$/.test(path), `${path} must not be packed`);
+    assert(/^(dist|native\/calendar-bridge)\/|^(scripts\/build-calendar\.mjs|LICENSE|README(\.ko)?\.md|package\.json)$/.test(path), `${path} must not be packed`);
     assert(!path.startsWith('dist/native/'), `${path} must not be packed`);
   }
   step(`package holds ${files.length} expected files`);

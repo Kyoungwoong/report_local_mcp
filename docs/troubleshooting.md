@@ -16,11 +16,11 @@ GUI clients often have a smaller PATH than Terminal. Run `command -v node` and u
 
 ## Notion configuration is missing
 
-Create `.env` in `~/Library/Application Support/local-devlog-mcp/`, or beside `package.json` in a source checkout. Confirm all names match the README, then run `local-devlog-mcp setup notion`. The command reports authentication, object, and schema errors without printing the token.
+Create `.env` in `~/Library/Application Support/local-devlog-mcp/`, or beside `package.json` in a source checkout. Confirm all names match [Usage](usage.md#configure-notion), then run `local-devlog-mcp setup notion`. The command reports authentication, object, and schema errors without printing the token.
 
 ## Notion schema validation fails
 
-Local DevLog never repairs a schema. Compare the reported property names/types with the README, update the database manually in Notion, and validate again. Database IDs and Data Source IDs are different values in the current API.
+Local DevLog never repairs a schema. Compare the reported property names/types with [Usage](usage.md#configure-notion), update the database manually in Notion, and validate again. Database IDs and Data Source IDs are different values in the current API.
 
 ## Calendar permission is denied or not requested
 
@@ -53,3 +53,7 @@ One Notion Work Log and one Calendar event are allowed for each `workDate + time
 ## Resetting test data
 
 Use `LOCAL_DEVLOG_DATA_DIR` with a dedicated temporary directory for testing. Do not point tests at `~/Library/Application Support/local-devlog-mcp` unless you intend to use real local state. Live Notion and Calendar integration tests are opt-in and are skipped by the normal test command.
+
+## Reporting a problem
+
+Sanitized installation and Doctor feedback is welcome in [GitHub issue #1](https://github.com/Kyoungwoong/report_local_mcp/issues/1). Never post tokens, `.env` contents, private repository URLs, or local activity data.
