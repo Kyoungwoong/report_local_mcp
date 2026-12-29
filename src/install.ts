@@ -47,9 +47,10 @@ export function installCommands(packageRoot = PACKAGE_ROOT): InstallCommands {
     };
 }
 
-/** Hooks store absolute paths, and an npx cache directory can disappear without notice. */
+/** Hooks store absolute paths. npx caches and pnpm's versioned directories can disappear without notice. */
 export function assertStableInstall(packageRoot = PACKAGE_ROOT): void {
-  if (packageRoot.split(sep).includes('_npx')) {
-    throw new Error('Git hooks cannot point into the npx cache. Run npm install -g local-devlog-mcp, then local-devlog-mcp setup.');
+  const segments = packageRoot.split(sep);
+  if (segments.includes('_npx') || segments.includes('.pnpm')) {
+    throw new Error('Git hooks need a path that stays in place, which npx and pnpm installs do not have. Run npm install -g local-devlog-mcp, then local-devlog-mcp setup.');
   }
 }

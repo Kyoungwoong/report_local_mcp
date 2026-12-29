@@ -50,6 +50,9 @@ try {
   assert.equal(succeed('--version').stdout.trim(), version);
   assert.equal(run('unknown').status, 1);
   assert.doesNotMatch(succeed('setup', '--help').stdout, /pnpm/);
+  const notionCheck = run('setup', 'notion');
+  assert.equal(notionCheck.status, 1);
+  assert.equal(JSON.parse(notionCheck.stderr).envFile, join(data, '.env'));
   step('command starts');
 
   const client = new Client({ name: 'package-check', version: '1.0.0' });
@@ -66,7 +69,7 @@ try {
     cwd: work, env, encoding: 'utf8', shell: windows,
   });
   assert.equal(cached.status, 1);
-  assert.match(cached.stderr, /cannot point into the npx cache/);
+  assert.match(cached.stderr, /Git hooks need a path that stays in place/);
   step('registration from the npx cache is refused');
 
   if (!mac) {
@@ -77,11 +80,12 @@ try {
     git(repository, 'remote', 'add', 'origin', remote);
     succeed('setup', 'timezone', 'Asia/Seoul');
     succeed('setup', 'add', repository);
-    writeFileSync(join(repository, 'note.txt'), 'package check\n');
-    git(repository, 'add', 'note.txt');
-    git(repository, '-c', 'user.name=Package Check', '-c', 'user.email=check@example.invalid', 'commit', '--quiet', '-m', 'package check');
-    git(repository, 'push', '--quiet', 'origin', 'main');
-    assert.match(readFileSync(join(data, 'events.json'), 'utf8'), /package check/);
+    const pushAndRecord = (subject) => {
+      git(repository, '-c', 'user.name=Package Check', '-c', 'user.email=check@example.invalid', 'commit', '--quiet', '--allow-empty', '-m', subject);
+      git(repository, 'push', '--quiet', 'origin', 'main');
+      assert(readFileSync(join(data, 'events.json'), 'utf8').includes(subject), `${subject} was not recorded`);
+    };
+    pushAndRecord('push before reinstall');
     step('a push from a registered repository is recorded');
 
     const notion = join(data, '.env');
@@ -93,7 +97,8 @@ try {
     install();
     assert.equal(statSync(bundle).ino, built);
     assert.equal(readFileSync(notion, 'utf8'), '# kept across updates\n');
-    step('the Calendar bridge builds, and it and the Notion settings survive a reinstall');
+    pushAndRecord('push after reinstall');
+    step('the Calendar bridge builds, and it, the Notion settings and the hook survive a reinstall');
 
     const doctor = succeed('setup', 'doctor').stdout;
     assert.match(doctor, /✓ Calendar Bridge build/);

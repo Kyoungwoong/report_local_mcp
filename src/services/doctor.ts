@@ -148,7 +148,7 @@ async function probeNotion(): Promise<IntegrationProbe> {
       configured: true,
       valid: false,
       message: `Notion validation failed (${code}).`,
-      actions: [`Review .env names and database sharing, then run ${commands.validateNotion}.`],
+      actions: [`Review the names in ${envFilePath} and database sharing, then run ${commands.validateNotion}.`],
     };
   }
 }

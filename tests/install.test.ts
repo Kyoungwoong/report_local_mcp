@@ -12,6 +12,7 @@ import {
 const checkout = resolve('/work/report_local_mcp');
 const installed = resolve('/opt/lib/node_modules/local-devlog-mcp');
 const npxCache = resolve('/home/.npm/_npx/0a1b/node_modules/local-devlog-mcp');
+const pnpmGlobal = resolve('/pnpm/global/5/.pnpm/local-devlog-mcp@0.9.0/node_modules/local-devlog-mcp');
 const data = resolve('/data');
 
 describe('installation layout', () => {
@@ -32,8 +33,9 @@ describe('installation layout', () => {
     expect(Object.values(installCommands(installed)).join(' ')).not.toContain('pnpm');
   });
 
-  it('refuses hooks that would point into the npx cache', () => {
+  it('refuses hooks that would point into an npx or pnpm directory', () => {
     expect(() => assertStableInstall(npxCache)).toThrow('npm install -g local-devlog-mcp');
+    expect(() => assertStableInstall(pnpmGlobal)).toThrow('npm install -g local-devlog-mcp');
     expect(() => assertStableInstall(installed)).not.toThrow();
     expect(() => assertStableInstall(checkout)).not.toThrow();
   });

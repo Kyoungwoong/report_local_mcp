@@ -6,7 +6,7 @@ import {
   runDoctor,
   type DoctorReport,
 } from './doctor.js';
-import { installCommands } from '../install.js';
+import { installCommands, notionEnvFilePath } from '../install.js';
 import {
   addRepository,
   inspectRepository,
@@ -111,7 +111,7 @@ export async function runSetupInit(options: SetupInitOptions): Promise<SetupInit
   });
   options.io.write(formatDoctorReport(report));
   options.io.write('\nOptional integrations remain manual:\n');
-  options.io.write(`- Notion: configure .env, then run ${commands.validateNotion}\n`);
+  options.io.write(`- Notion: configure ${notionEnvFilePath(options.dataDirectory, options.packageRoot)}, then run ${commands.validateNotion}\n`);
   options.io.write(`- Calendar: run ${commands.setup} calendar list, then calendar set <identifier>\n`);
 
   return {

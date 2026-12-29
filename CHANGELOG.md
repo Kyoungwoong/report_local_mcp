@@ -13,7 +13,7 @@ All notable changes to this project are documented here.
 
 - An installed package reads the Notion `.env` and keeps the Calendar bridge in the local data directory, so package updates do not delete them. A source checkout is unchanged.
 - Doctor checks pnpm only in a source checkout.
-- Repository registration from an npx cache directory is refused, because its hooks would stop working when the cache is removed.
+- Repository registration from an npx cache or a pnpm install is refused, because hooks would stop working when that directory is removed.
 
 ## [0.8.1] - 2026-12-21
 

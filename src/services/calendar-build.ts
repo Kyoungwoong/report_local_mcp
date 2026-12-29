@@ -10,7 +10,7 @@ export async function buildCalendarBridge(dataDirectory: string, packageRoot = P
   const staging = join(dirname(target), '.build');
   const staged = join(staging, CALENDAR_BUNDLE_NAME);
   await rm(staging, { recursive: true, force: true });
-  await mkdir(staging, { recursive: true });
+  await mkdir(staging, { recursive: true, mode: 0o700 });
   try {
     await new Promise<void>((resolvePromise, reject) => {
       const child = spawn(process.execPath, [join(packageRoot, 'scripts', 'build-calendar.mjs'), staged], {
