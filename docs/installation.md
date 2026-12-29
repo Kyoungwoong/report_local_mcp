@@ -1,6 +1,6 @@
 # Installation
 
-For normal use, install the npm package as described in the [README](../README.md#install). This page covers a source checkout, moving from a checkout to the package, and updates.
+For normal use, install the npm package as described in the [README](../README.md#getting-started). This page covers a source checkout, moving from a checkout to the package, and updates.
 
 ## Requirements
 
@@ -55,7 +55,7 @@ command -v node
 pwd
 ```
 
-Use those values in the Codex or Claude examples in the README. GUI applications may not inherit the PATH configured by a shell, so an absolute Node path is the safest choice.
+Use those values in the Codex or Claude examples in [Usage](usage.md#connect-from-codex). GUI applications may not inherit the PATH configured by a shell, so an absolute Node path is the safest choice.
 
 ## Register repositories
 
@@ -84,7 +84,7 @@ Fill the token and the Database/Data Source IDs, share both databases with the i
 pnpm notion:validate
 ```
 
-The required property schemas are listed in the README. Validation never changes a schema or creates a page.
+The required property schemas are listed in [Usage](usage.md#configure-notion). Validation never changes a schema or creates a page.
 
 ## Configure Apple Calendar
 
@@ -114,3 +114,24 @@ Run `npm install -g local-devlog-mcp@latest`. Registered hooks, the Notion `.env
 ## Upgrade a source checkout
 
 Remove registered repository hooks before moving or replacing the checkout, update the source, rebuild, and re-add the repositories. Existing local JSON and external Notion/Calendar records are not deleted by an upgrade.
+
+## Testing
+
+In a source checkout:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm test:package
+pnpm audit --audit-level moderate
+```
+
+Normal tests use temporary Git repositories and mock Notion/EventKit adapters. They do not touch the user's repositories or external data. Read-only/live and write integrations are explicit opt-ins:
+
+```bash
+pnpm test:notion:integration
+pnpm test:calendar:integration
+# Do not run test:calendar:write without reviewing its required preview and confirmation.
+```
