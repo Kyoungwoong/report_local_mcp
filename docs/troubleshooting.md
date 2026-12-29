@@ -1,8 +1,10 @@
 # Troubleshooting
 
+In a source checkout, use `pnpm run setup --` in place of `local-devlog-mcp setup`.
+
 ## Start with the setup Doctor
 
-Run `pnpm run setup -- doctor` from the project checkout. It verifies the local build, stdio `ping`, registered Repository Hooks, and configured integrations without changing them. Follow its **Next actions** in order. A failed Doctor exits with status 1; optional unconfigured integrations are skipped.
+Run `local-devlog-mcp setup doctor`. It verifies the installation, stdio `ping`, registered Repository Hooks, and configured integrations without changing them. Follow its **Next actions** in order. A failed Doctor exits with status 1; optional unconfigured integrations are skipped.
 
 ## The MCP server appears to hang
 
@@ -10,11 +12,11 @@ That is normal when `node dist/index.js` is run directly: a stdio server waits f
 
 ## The client cannot start Node
 
-GUI clients often have a smaller PATH than Terminal. Run `command -v node` and use that absolute path in the MCP configuration. Confirm that `dist/index.js` exists after `pnpm build`, then fully restart the client.
+GUI clients often have a smaller PATH than Terminal. Run `command -v node` and use that absolute path in the MCP configuration. Then fully restart the client.
 
 ## Notion configuration is missing
 
-Create `.env` beside `package.json`, not in the MCP client's working directory. Confirm all names match `.env.example`, then run `pnpm notion:validate`. The command reports authentication, object, and schema errors without printing the token.
+Create `.env` in `~/Library/Application Support/local-devlog-mcp/`, or beside `package.json` in a source checkout. Confirm all names match the README, then run `local-devlog-mcp setup notion`. The command reports authentication, object, and schema errors without printing the token.
 
 ## Notion schema validation fails
 
@@ -22,11 +24,11 @@ Local DevLog never repairs a schema. Compare the reported property names/types w
 
 ## Calendar permission is denied or not requested
 
-Run `pnpm run setup -- calendar list` in Terminal. If permission was previously denied, enable **Local DevLog Calendar Bridge** (or the terminal/MCP host associated by macOS) under **System Settings → Privacy & Security → Calendars**, then retry. Rebuilding an ad-hoc signed bridge after a code change may require permission again.
+Run `local-devlog-mcp setup calendar list` in Terminal. If permission was previously denied, enable **Local DevLog Calendar Bridge** (or the terminal/MCP host associated by macOS) under **System Settings → Privacy & Security → Calendars**, then retry. Rebuilding an ad-hoc signed bridge after a code change may require permission again.
 
 ## The selected Calendar disappeared
 
-Run `pnpm run setup -- calendar list` and select an exact writable identifier again. Local DevLog does not guess by Calendar title and does not move or delete existing events.
+Run `local-devlog-mcp setup calendar list` and select an exact writable identifier again. Local DevLog does not guess by Calendar title and does not move or delete existing events.
 
 ## Repository setup refuses an existing hook
 
@@ -34,7 +36,7 @@ This is intentional. Local DevLog will not overwrite or automatically chain an a
 
 ## Push succeeds but no event is recorded
 
-Run `pnpm run setup -- list` and inspect the registered absolute checkout, Node, and hook paths. If Node or the checkout moved, remove and re-add the repository. Collector failures are fail-open and appear on stderr so telemetry never blocks a push.
+Run `local-devlog-mcp setup list` and inspect the registered repository and hook paths. If Node or the installed package moved, remove and re-add the repository. Collector failures are fail-open and appear on stderr so telemetry never blocks a push.
 
 ## An event says UNKNOWN or REMOTE_MISMATCH
 

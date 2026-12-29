@@ -1,17 +1,17 @@
 # Installation
 
-Local DevLog MCP is a source-based macOS application. Clone it once, build it locally, and point an MCP client at the generated stdio server.
+For normal use, install the npm package as described in the [README](../README.md#install). This page covers a source checkout, moving from a checkout to the package, and updates.
 
 ## Requirements
 
 - macOS 14 or newer
 - Node.js 20.19 or newer
-- pnpm 10.15.0
+- pnpm 10.15.0 (source checkout only)
 - Git
 - Xcode Command Line Tools (`xcode-select --install`)
 - Codex, Claude Code, Claude Desktop, or another stdio MCP client
 
-## Clean installation
+## Install from source
 
 ```bash
 git clone https://github.com/Kyoungwoong/report_local_mcp.git
@@ -97,6 +97,20 @@ The first command explicitly requests full Calendar access. Local DevLog needs f
 
 The bridge uses a local ad-hoc signature. Rebuilding after code changes can make macOS treat it as new code and ask for permission again. A future prebuilt binary distribution would require a Developer ID signature, Hardened Runtime, and notarization; the source release does not provide such a binary.
 
-## Upgrade
+## Move from a checkout to the npm package
+
+1. In the checkout, run `pnpm run setup -- list`, then `pnpm run setup -- remove <repository>` for each registered repository.
+2. Run `npm install -g local-devlog-mcp`.
+3. If you use Notion, copy `.env` from the checkout to `~/Library/Application Support/local-devlog-mcp/.env`.
+4. If you use the Calendar, run `local-devlog-mcp setup calendar build`, then `local-devlog-mcp setup calendar list`. macOS may ask for permission again.
+5. Run `local-devlog-mcp setup add <repository>` for each repository, and register `local-devlog-mcp` in your MCP client in place of the checkout path.
+
+Drafts, events and publication records stay in the data directory and are used by both.
+
+## Update the npm package
+
+Run `npm install -g local-devlog-mcp@latest`. Registered hooks, the Notion `.env` and the Calendar bridge stay in place.
+
+## Upgrade a source checkout
 
 Remove registered repository hooks before moving or replacing the checkout, update the source, rebuild, and re-add the repositories. Existing local JSON and external Notion/Calendar records are not deleted by an upgrade.
